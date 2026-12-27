@@ -1,23 +1,157 @@
 views:
 - type: sections
   max_columns: 3
-  title: First Floor
+  title: Yi Qiao
   path: first-floor
   icon: mdi:home-floor-1
   sections:
   - type: grid
-    column_span: 1
     cards:
     - type: heading
-      heading: First Floor
+      heading: Yi Qiao
       heading_style: title
-      icon: mdi:home-floor-1
+      icon: mdi:robot-vacuum
       grid_options:
         columns: 12
-    - type: markdown
-      content: Second GoVac 405 is not added to Home Assistant yet. Once it is set up in Dreame and added to the Dreame Vacuum integration, this tab will be wired to it.
+    - type: custom:origami-vacuum-card
+      entity: vacuum.yi_qiao
+      prefix: yi_qiao
+      rooms: []
       grid_options:
         columns: 12
+    column_span: 1
+  - type: grid
+    cards:
+    - type: custom:homekit-board-card
+      sections:
+      - title: ''
+        icon: ''
+        layout: metric-grid
+        entities:
+        - entity: sensor.yi_qiao_battery_level
+          kind: metric
+          metric: battery
+          name: Battery
+          icon: mdi:battery
+          decimals: 0
+          thresholds:
+          - below: 25
+            tone: bad
+          - below: 50
+            tone: orange
+          - below: 75
+            tone: yellow
+        - entity: sensor.yi_qiao_cleaned_area
+          kind: metric
+          metric: area
+          name: Area
+          icon: mdi:texture-box
+          decimals: 0
+        - entity: sensor.yi_qiao_cleaning_time
+          kind: metric
+          metric: duration
+          name: Cleaning Time
+          icon: mdi:timer-outline
+          decimals: 0
+        - entity: sensor.yi_qiao_status
+          kind: metric
+          metric: status
+          format: state
+          name: Status
+          icon: mdi:information-outline
+      grid_options:
+        columns: 24
+    - type: custom:homekit-camera-card
+      cameras:
+      - entity: camera.yi_qiao_map
+        name: Current Map
+        aspect_ratio: '4:3'
+      grid_options:
+        columns: 24
+    - type: custom:homekit-board-card
+      sections:
+      - title: Cleaning
+        icon: mdi:broom
+        layout: control-grid
+        entities:
+        - entity: select.yi_qiao_cleaning_mode
+          name: Cleaning Mode
+          icon: mdi:shape-outline
+        - entity: select.yi_qiao_suction_level
+          name: Suction Level
+          icon: mdi:fan
+        - entity: select.yi_qiao_mop_pad_humidity
+          name: Mop Pad Humidity
+          icon: mdi:water-percent
+        - entity: select.yi_qiao_mop_wash_level
+          name: Mop Washing
+          icon: mdi:washing-machine
+        - entity: number.yi_qiao_wetness_level
+          name: Wetness Level
+          icon: mdi:water
+        - entity: number.yi_qiao_volume
+          name: Volume
+          icon: mdi:volume-high
+        - entity: number.yi_qiao_self_clean_area
+          name: Self-Clean Area
+          icon: mdi:autorenew
+        - entity: select.yi_qiao_cleangenius
+          name: CleanGenius
+          icon: mdi:creation
+        - entity: select.yi_qiao_cleaning_route
+          name: Route
+          icon: mdi:map-marker-path
+        - entity: select.yi_qiao_water_temperature
+          name: Water Temperature
+          icon: mdi:thermometer-water
+        - entity: select.yi_qiao_carpet_cleaning
+          name: Carpet Cleaning
+          icon: mdi:rug
+      grid_options:
+        columns: 24
+    - type: custom:homekit-board-card
+      sections:
+      - title: Dock & Maintenance
+        icon: mdi:robot-vacuum
+        layout: control-grid
+        entities:
+        - entity: switch.yi_qiao_self_clean
+          name: Self-Clean
+          icon: mdi:water-outline
+        - entity: switch.yi_qiao_auto_drying
+          name: Auto Drying
+          icon: mdi:tumble-dryer
+        - entity: number.yi_qiao_drying_time
+          name: Drying Time
+          icon: mdi:timer-outline
+        - entity: switch.yi_qiao_carpet_boost
+          name: Carpet Boost
+          icon: mdi:rug
+        - entity: switch.yi_qiao_obstacle_avoidance
+          name: Obstacle Avoidance
+          icon: mdi:vector-square
+        - entity: switch.yi_qiao_mop_extend
+          name: Mop Extend
+          icon: mdi:arrow-expand-horizontal
+        - entity: button.yi_qiao_start_auto_empty
+          name: Start Auto-Empty
+          icon: mdi:delete-sweep
+          action_label: Run
+        - entity: button.yi_qiao_self_clean
+          name: Self-Clean Now
+          icon: mdi:broom
+          action_label: Run
+        - entity: button.yi_qiao_manual_drying
+          name: Manual Drying
+          icon: mdi:tumble-dryer
+          action_label: Run
+        - entity: button.yi_qiao_start_fast_mapping
+          name: Start Fast Mapping
+          icon: mdi:map-outline
+          action_label: Run
+      grid_options:
+        columns: 24
+    column_span: 2
 - type: sections
   max_columns: 3
   title: Er Qiao
@@ -33,8 +167,8 @@ views:
       grid_options:
         columns: 12
     - type: custom:origami-vacuum-card
-      entity: vacuum.govac_405
-      prefix: govac_405
+      entity: vacuum.er_qiao
+      prefix: er_qiao
       rooms:
       - id: 8
         name: Kitchen
@@ -62,93 +196,133 @@ views:
     column_span: 1
   - type: grid
     cards:
-    - type: grid
-      columns: 4
-      square: false
-      cards:
-      - type: tile
-        entity: sensor.govac_405_battery_level
-        name: Battery
-        icon: mdi:battery
-      - type: tile
-        entity: sensor.govac_405_cleaned_area
-        name: Area
-        icon: mdi:texture-box
-      - type: tile
-        entity: sensor.govac_405_cleaning_time
-        name: Cleaning Time
-        icon: mdi:timer-outline
-      - type: tile
-        entity: sensor.govac_405_status
-        name: Status
-        icon: mdi:information-outline
+    - type: custom:homekit-board-card
+      sections:
+      - title: ''
+        icon: ''
+        layout: metric-grid
+        entities:
+        - entity: sensor.er_qiao_battery_level
+          kind: metric
+          metric: battery
+          name: Battery
+          icon: mdi:battery
+          decimals: 0
+          thresholds:
+          - below: 25
+            tone: bad
+          - below: 50
+            tone: orange
+          - below: 75
+            tone: yellow
+        - entity: sensor.er_qiao_cleaned_area
+          kind: metric
+          metric: area
+          name: Area
+          icon: mdi:texture-box
+          decimals: 0
+        - entity: sensor.er_qiao_cleaning_time
+          kind: metric
+          metric: duration
+          name: Cleaning Time
+          icon: mdi:timer-outline
+          decimals: 0
+        - entity: sensor.er_qiao_status
+          kind: metric
+          metric: status
+          format: state
+          name: Status
+          icon: mdi:information-outline
       grid_options:
         columns: 24
-    - type: heading
-      heading: Current Map
-      heading_style: subtitle
-      icon: mdi:map
+    - type: custom:homekit-camera-card
+      cameras:
+      - entity: camera.er_qiao_map
+        name: Current Map
+        aspect_ratio: '4:3'
       grid_options:
         columns: 24
-    - type: picture-entity
-      entity: camera.govac_405_map
-      camera_view: auto
+    - type: custom:homekit-board-card
+      sections:
+      - title: Cleaning
+        icon: mdi:broom
+        layout: control-grid
+        entities:
+        - entity: select.er_qiao_cleaning_mode
+          name: Cleaning Mode
+          icon: mdi:shape-outline
+        - entity: select.er_qiao_suction_level
+          name: Suction Level
+          icon: mdi:fan
+        - entity: select.er_qiao_mop_pad_humidity
+          name: Mop Pad Humidity
+          icon: mdi:water-percent
+        - entity: select.er_qiao_mop_wash_level
+          name: Mop Washing
+          icon: mdi:washing-machine
+        - entity: number.er_qiao_wetness_level
+          name: Wetness Level
+          icon: mdi:water
+        - entity: number.er_qiao_volume
+          name: Volume
+          icon: mdi:volume-high
+        - entity: number.er_qiao_self_clean_area
+          name: Self-Clean Area
+          icon: mdi:autorenew
+        - entity: select.er_qiao_cleangenius
+          name: CleanGenius
+          icon: mdi:creation
+        - entity: select.er_qiao_cleaning_route
+          name: Route
+          icon: mdi:map-marker-path
+        - entity: select.er_qiao_water_temperature
+          name: Water Temperature
+          icon: mdi:thermometer-water
+        - entity: select.er_qiao_carpet_cleaning
+          name: Carpet Cleaning
+          icon: mdi:rug
       grid_options:
         columns: 24
-    - type: heading
-      heading: Cleaning
-      heading_style: title
-      icon: mdi:broom
-      grid_options:
-        columns: 24
-    - type: entities
-      entities:
-      - entity: select.govac_405_cleaning_mode
-        name: Cleaning Mode
-      - entity: select.govac_405_suction_level
-        name: Suction Level
-      - entity: select.govac_405_mop_pad_humidity
-        name: Mop Pad Humidity
-      - entity: select.govac_405_mop_wash_level
-        name: Mop Washing
-      - type: divider
-      - entity: number.govac_405_wetness_level
-        name: Wetness Level
-      - entity: number.govac_405_volume
-        name: Volume
-      - entity: number.govac_405_self_clean_area
-        name: Self-Clean Area
-      grid_options:
-        columns: 24
-    - type: heading
-      heading: Dock & Maintenance
-      heading_style: title
-      icon: mdi:home-robot
-      grid_options:
-        columns: 24
-    - type: entities
-      entities:
-      - entity: switch.govac_405_self_clean
-        name: Self-Clean
-      - entity: switch.govac_405_auto_drying
-        name: Auto Drying
-      - entity: number.govac_405_drying_time
-        name: Drying Time
-      - entity: switch.govac_405_carpet_boost
-        name: Carpet Boost
-      - entity: switch.govac_405_obstacle_avoidance
-        name: Obstacle Avoidance
-      - entity: switch.govac_405_mop_extend
-        name: Mop Extend
-      - type: divider
-      - entity: button.govac_405_start_auto_empty
-        name: Start Auto-Empty
-      - entity: button.govac_405_self_clean
-        name: Self-Clean Now
-      - entity: button.govac_405_manual_drying
-        name: Manual Drying
-      - entity: button.govac_405_start_fast_mapping
-        name: Start Fast Mapping
+    - type: custom:homekit-board-card
+      sections:
+      - title: Dock & Maintenance
+        icon: mdi:robot-vacuum
+        layout: control-grid
+        entities:
+        - entity: switch.er_qiao_self_clean
+          name: Self-Clean
+          icon: mdi:water-outline
+        - entity: switch.er_qiao_auto_drying
+          name: Auto Drying
+          icon: mdi:tumble-dryer
+        - entity: number.er_qiao_drying_time
+          name: Drying Time
+          icon: mdi:timer-outline
+        - entity: switch.er_qiao_carpet_boost
+          name: Carpet Boost
+          icon: mdi:rug
+        - entity: switch.er_qiao_obstacle_avoidance
+          name: Obstacle Avoidance
+          icon: mdi:vector-square
+        - entity: switch.er_qiao_mop_extend
+          name: Mop Extend
+          icon: mdi:arrow-expand-horizontal
+        - entity: button.er_qiao_start_auto_empty
+          name: Start Auto-Empty
+          icon: mdi:delete-sweep
+          action_label: Run
+        - entity: button.er_qiao_self_clean
+          name: Self-Clean Now
+          icon: mdi:broom
+          action_label: Run
+        - entity: button.er_qiao_manual_drying
+          name: Manual Drying
+          icon: mdi:tumble-dryer
+          action_label: Run
+        - entity: button.er_qiao_start_fast_mapping
+          name: Start Fast Mapping
+          icon: mdi:map-outline
+          action_label: Run
       grid_options:
         columns: 24
     column_span: 2

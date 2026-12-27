@@ -210,9 +210,30 @@ def _load_yaml(relative: str) -> Any:
     )
 
 
+def _iter_dicts(node: Any):
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from _iter_dicts(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_dicts(item)
+
+
 def test_committed_dashboard_snapshots_have_expected_views_and_cards():
     expected = {
-        "dashboards/home.yaml": {"overview", "rooms", "home-3d", "climate", "vacation"},
+        "dashboards/home.yaml": {
+            "overview",
+            "rooms",
+            "home-3d",
+            "climate",
+            "modes",
+            "room-master-washroom",
+            "room-kitchen",
+            "room-guest-washroom-l",
+            "room-hobby-room",
+            "room-guest-bedroom-u",
+        },
         "dashboards/security.yaml": {"map", "camera", "alarm"},
         "dashboards/energy.yaml": {"energy", "batteries"},
         "dashboards/system-monitoring.yaml": {
@@ -229,6 +250,41 @@ def test_committed_dashboard_snapshots_have_expected_views_and_cards():
         text = (ROOT / path).read_text(encoding="utf-8")
         assert "person." not in text
         assert "device_tracker." not in text
+
+
+def test_committed_dashboards_group_lighting_energy_and_safety_by_floor():
+    expected = {
+        "dashboards/home.yaml": {
+            "Lights · Ground",
+            "Lights · Upper",
+            "Security · Ground",
+            "Security · Upper",
+        },
+        "dashboards/energy.yaml": {
+            "Batteries · Ground",
+            "Batteries · Upper",
+            "Batteries · Unassigned",
+            "Smart Plugs · Ground",
+            "Smart Plugs · Upper",
+        },
+        "dashboards/security.yaml": {
+            "Water Leak Sensors · Ground",
+            "Water Leak Sensors · Upper",
+            "Sensors · Ground",
+            "Sensors · Upper",
+        },
+    }
+    for path, titles in expected.items():
+        config = _load_yaml(path)
+        sections = {
+            node["title"]: node
+            for node in _iter_dicts(config)
+            if isinstance(node.get("title"), str) and "include" in node
+        }
+        missing = titles - set(sections)
+        assert not missing, f"{path} missing floor groups: {missing}"
+        for title in titles:
+            assert "floor_id" in sections[title]["include"][0], title
 
 
 def test_committed_configuration_parses_and_has_no_private_literals():
@@ -249,6 +305,11 @@ def test_committed_configuration_parses_and_has_no_private_literals():
         "security_garage_door_auto_open_tesla",
         "security_garage_door_auto_close_tesla_departure",
         "vacation_mode_execute_schedule",
+        "bedroom_button_1_master_bedroom_govee",
+        "bedroom_button_2_all_lights_off",
+        "office_button_1_lights_on",
+        "office_button_2_lights_off",
+        "office_lamp_adaptive_lighting",
     }
     helpers = _load_yaml("configuration/helpers.yaml")
     assert "input_boolean" in helpers
@@ -299,10 +360,12 @@ def test_resources_cover_custom_cards_used_by_dashboards():
     assert all("bubble-card" not in url for url in urls)
     assert all("lovelace-navbar-card" not in url for url in urls)
     assert all("origami-notifications" not in url for url in urls)
+    assert all("auto-entities.js" not in url for url in urls)
+    assert all("button-card.js" not in url for url in urls)
     assert sum("webrtc-camera.js" in url for url in urls) <= 1
     for required in (
-        "auto-entities.js",
-        "button-card.js",
+        "homekit-room-card.js",
+        "homekit-extra-cards.js",
         "origami-weather.js",
         "origami-vacuum-card.js",
         "outlined-energy-card.js",

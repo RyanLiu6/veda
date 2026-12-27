@@ -58,6 +58,12 @@ DASHBOARDS = {
 }
 
 CARDS = {
+    "www/community/homekit-room/homekit-room-card.js": (
+        "cards/homekit-room/homekit-room-card.js"
+    ),
+    "www/community/homekit-room/homekit-extra-cards.js": (
+        "cards/homekit-room/homekit-extra-cards.js"
+    ),
     "www/community/thread-mesh/thread-mesh-card.js": (
         "cards/thread-mesh/thread-mesh-card.js"
     ),

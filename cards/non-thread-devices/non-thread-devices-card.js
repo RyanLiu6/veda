@@ -1,6 +1,7 @@
 /* Non-Thread Devices Card
  * Auto-discovers smart-home devices that are not part of the Thread mesh and
- * renders native Home Assistant tile cards in a responsive grid.
+ * renders native Home Assistant tile cards grouped by floor, device type, and
+ * protocol in a responsive grid.
  *
  * Thread devices are identified by their Matter Thread diagnostic entities in
  * the entity registry (including disabled diagnostics), so discovery does not
@@ -26,11 +27,30 @@ const DOMAINS = [
 ];
 const DOMAIN_MAP = Object.fromEntries(DOMAINS.map((d) => [d.domain, d]));
 
+const TYPE_DEFS = {
+  light: { key: "light", label: "Lights", icon: "mdi:lightbulb-group-outline", order: 10 },
+  climate: { key: "climate", label: "Climate", icon: "mdi:thermostat", order: 20 },
+  switch: { key: "switch", label: "Switches", icon: "mdi:power-socket", order: 30 },
+  cover: { key: "cover", label: "Covers", icon: "mdi:garage", order: 40 },
+  lock: { key: "lock", label: "Locks", icon: "mdi:lock", order: 50 },
+  camera: { key: "camera", label: "Cameras", icon: "mdi:cctv", order: 60 },
+  vacuum: { key: "vacuum", label: "Vacuums", icon: "mdi:robot-vacuum", order: 70 },
+  fan: { key: "fan", label: "Fans", icon: "mdi:fan", order: 80 },
+  media_player: { key: "media", label: "Media players", icon: "mdi:cast-connected", order: 90 },
+  water_heater: { key: "water_heater", label: "Water heaters", icon: "mdi:water-boiler", order: 100 },
+  humidifier: { key: "humidifier", label: "Humidifiers", icon: "mdi:air-humidifier", order: 110 },
+  lawn_mower: { key: "lawn_mower", label: "Lawn mowers", icon: "mdi:robot-mower", order: 120 },
+  siren: { key: "siren", label: "Sirens", icon: "mdi:alarm-light", order: 130 },
+  valve: { key: "valve", label: "Valves", icon: "mdi:valve", order: 140 },
+};
+
 const ICONS = {
   "mdi:air-conditioner": { icon: "mdi:air-conditioner", color: "blue" },
   "mdi:thermostat": { icon: "mdi:thermostat", color: "deep-orange" },
   "mdi:robot-vacuum": { icon: "mdi:robot-vacuum", color: "teal" },
   "mdi:led-strip-variant": { icon: "mdi:led-strip-variant", color: "amber" },
+  "mdi:lightbulb": { icon: "mdi:lightbulb", color: "amber" },
+  "mdi:lamp": { icon: "mdi:lamp", color: "amber" },
   "mdi:garage": { icon: "mdi:garage", color: "blue" },
   "mdi:cctv": { icon: "mdi:cctv", color: "purple" },
   "mdi:doorbell-video": { icon: "mdi:doorbell-video", color: "green" },
@@ -61,11 +81,16 @@ class NonThreadDevicesCard extends HTMLElement {
     this._raf = null;
     this._renderToken = 0;
     this._tiles = [];
+    this._tileItems = new WeakMap();
     this._built = false;
     this._helpersPromise = null;
     this._config = {};
     this._exclude = new Set();
     this._include = new Set();
+    this._registryThreadIds = new Set();
+    this._registryThreadRequested = false;
+    this._floors = new Map();
+    this._floorsRequested = false;
   }
 
   setConfig(config) {
@@ -81,6 +106,8 @@ class NonThreadDevicesCard extends HTMLElement {
 
   connectedCallback() {
     this._built = true;
+    this._loadRegistryThreadIds();
+    this._loadFloors();
     if (this._hass) this._refresh(true);
   }
 
@@ -102,8 +129,11 @@ class NonThreadDevicesCard extends HTMLElement {
       } catch (_err) {
         // Ignore a tile being replaced during a rebuild.
       }
+      this._queueDecorate(tile);
     }
     if (!this._built) return;
+    this._loadRegistryThreadIds();
+    this._loadFloors();
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => {
       this._raf = null;
@@ -136,6 +166,134 @@ class NonThreadDevicesCard extends HTMLElement {
     return THREAD_ROLE_RE.test(entityId);
   }
 
+  _loadRegistryThreadIds() {
+    if (this._registryThreadRequested || !this._hass?.callWS) return;
+    this._registryThreadRequested = true;
+    this._hass
+      .callWS({ type: "config/entity_registry/list" })
+      .then((registry) => {
+        const ids = new Set();
+        for (const ent of registry || []) {
+          if (ent?.device_id && this._isThreadRoleEntity(ent.entity_id || "")) {
+            ids.add(ent.device_id);
+          }
+        }
+        if (ids.size) {
+          this._registryThreadIds = ids;
+          this._regKey = "";
+          this._refresh(true);
+        }
+      })
+      .catch(() => {
+        // Keep the request flag set; enabled Thread diagnostics still work.
+      });
+  }
+
+  _loadFloors() {
+    if (this._floorsRequested || !this._hass?.callWS) return;
+    this._floorsRequested = true;
+    this._hass
+      .callWS({ type: "config/floor_registry/list" })
+      .then((floors) => {
+        const next = new Map();
+        for (const floor of floors || []) {
+          if (floor?.floor_id) next.set(floor.floor_id, floor);
+        }
+        if (next.size) {
+          this._floors = next;
+          this._regKey = "";
+          this._refresh(true);
+        }
+      })
+      .catch(() => {
+        // Fall back to the known floor ids until the registry is available.
+      });
+  }
+
+  _floorForArea(areaId) {
+    const area = areaId ? this._hass?.areas?.[areaId] : null;
+    const floorId = area?.floor_id || null;
+    if (!floorId) {
+      return {
+        id: "",
+        name: "Unassigned",
+        order: Number.MAX_SAFE_INTEGER,
+        icon: "mdi:map-marker-question-outline",
+      };
+    }
+    const floor =
+      this._floors.get(floorId) || this._hass?.floors?.[floorId] || {};
+    const fallbackName =
+      floorId === "downstairs"
+        ? "Ground"
+        : floorId === "upstairs"
+          ? "Upper"
+          : floorId;
+    const fallbackLevel = floorId === "downstairs" ? 1 : floorId === "upstairs" ? 2 : 99;
+    const level = Number.isFinite(Number(floor.level))
+      ? Number(floor.level)
+      : fallbackLevel;
+    const knownIcon =
+      floorId === "downstairs"
+        ? "mdi:home-floor-1"
+        : floorId === "upstairs"
+          ? "mdi:home-floor-2"
+          : "mdi:layers-outline";
+    const icon =
+      typeof floor.icon === "string" && floor.icon
+        ? floor.icon
+        : Number.isInteger(level) && level >= 0 && level < 10
+          ? `mdi:home-floor-${level}`
+          : knownIcon;
+    return { id: floorId, name: floor.name || fallbackName, order: level, icon };
+  }
+
+  _typeFor(item) {
+    return (
+      TYPE_DEFS[item.domain] || {
+        key: item.domain,
+        label: `${item.domain.replace(/_/g, " ")} devices`,
+        icon: "mdi:devices",
+        order: 999,
+      }
+    );
+  }
+
+  _groupedItems(items) {
+    const floors = new Map();
+    for (const item of items) {
+      const floor = this._floorForArea(item.areaId);
+      const type = this._typeFor(item);
+      let floorGroup = floors.get(floor.id);
+      if (!floorGroup) {
+        floorGroup = { ...floor, types: new Map() };
+        floors.set(floor.id, floorGroup);
+      }
+      let typeGroup = floorGroup.types.get(type.key);
+      if (!typeGroup) {
+        typeGroup = { ...type, items: [] };
+        floorGroup.types.set(type.key, typeGroup);
+      }
+      typeGroup.items.push(item);
+    }
+    const byName = (a, b) =>
+      a.name.localeCompare(b.name) || a.entityId.localeCompare(b.entityId);
+    const protocolRank = (item) => (item.transport === "matter" ? 0 : 1);
+    return [...floors.values()]
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+      .map((floor) => ({
+        ...floor,
+        types: [...floor.types.values()]
+          .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label))
+          .map((type) => ({
+            ...type,
+            items: [...type.items].sort(
+              (a, b) => protocolRank(a) - protocolRank(b) || byName(a, b)
+            ),
+          })),
+      }));
+  }
+
   _threadDeviceIds(hass) {
     const ids = new Set();
     const entities = hass.entities || {};
@@ -147,11 +305,22 @@ class NonThreadDevicesCard extends HTMLElement {
     };
     for (const eid of Object.keys(entities)) add(eid);
     for (const eid of Object.keys(states)) add(eid);
+    for (const id of this._registryThreadIds) ids.add(id);
     return ids;
   }
 
   _isVacuumMapCamera(ent) {
     return !!ent && ent.platform === "dreame_vacuum";
+  }
+
+  _transportFor(ent, dev) {
+    if (ent?.platform === "matter") return "matter";
+    const identifiers = Array.isArray(dev?.identifiers) ? dev.identifiers : [];
+    return identifiers.some(
+      (identifier) => Array.isArray(identifier) && identifier[0] === "matter"
+    )
+      ? "matter"
+      : "wifi";
   }
 
   _nameFor(ent, dev, state, areaName, domain) {
@@ -195,7 +364,12 @@ class NonThreadDevicesCard extends HTMLElement {
         : ICONS["mdi:thermostat"];
     }
     if (domain === "vacuum") return ICONS["mdi:robot-vacuum"];
-    if (domain === "light") return ICONS["mdi:led-strip-variant"];
+    if (domain === "light") {
+      const text = `${name || ""} ${ent?.entity_id || ""}`;
+      if (/strip|led/i.test(text)) return ICONS["mdi:led-strip-variant"];
+      if (/lamp/i.test(text)) return ICONS["mdi:lamp"];
+      return ICONS["mdi:lightbulb"];
+    }
     if (domain === "cover") {
       const dc = state?.attributes?.device_class;
       return dc === "garage" || /garage|gdo/i.test(name) ? ICONS["mdi:garage"] : ICONS["mdi:devices"];
@@ -253,9 +427,11 @@ class NonThreadDevicesCard extends HTMLElement {
         domain,
         def,
         deviceId: did,
+        areaId,
         name,
         icon: icon.icon,
         color: icon.color,
+        transport: this._transportFor(ent, dev),
         areaName,
         stateName: state?.attributes?.friendly_name || "",
         state: state?.state ?? "unavailable",
@@ -306,9 +482,11 @@ class NonThreadDevicesCard extends HTMLElement {
         domain,
         def,
         deviceId: did,
+        areaId,
         name,
         icon: icon.icon,
         color: icon.color,
+        transport: this._transportFor(ent, dev),
         areaName,
         stateName: state?.attributes?.friendly_name || "",
         state: state?.state ?? "unavailable",
@@ -333,9 +511,84 @@ class NonThreadDevicesCard extends HTMLElement {
     return { items, climate, devices: devicesList, cameras };
   }
 
+  _transportLabel(transport) {
+    return transport === "matter" ? "Matter over Wi-Fi" : "Wi-Fi";
+  }
+
+  _decorateTile(tile, item) {
+    const name = tile?.shadowRoot?.querySelector(
+      '#name, span[slot="primary"].primary'
+    );
+    if (!name) return;
+    if (
+      name.dataset.transport === item.transport &&
+      name.dataset.transportName === item.name &&
+      name.querySelector(".transport-label")
+    ) {
+      return;
+    }
+    name.dataset.transport = item.transport;
+    name.dataset.transportName = item.name;
+    name.style.whiteSpace = "normal";
+    name.style.overflow = "visible";
+    name.style.textOverflow = "clip";
+    name.style.lineHeight = "1.25";
+
+    const separator = document.createElement("span");
+    separator.className = "transport-sep";
+    separator.textContent = " | ";
+    separator.style.color = "var(--secondary-text-color, #727272)";
+    separator.style.fontSize = "12px";
+
+    const label = document.createElement("span");
+    label.className = "transport-label";
+    label.textContent = this._transportLabel(item.transport);
+    label.style.color =
+      item.transport === "matter"
+        ? "var(--primary-color, #9c27b0)"
+        : "var(--info-color, #2196f3)";
+    label.style.fontSize = "12px";
+    label.style.fontWeight = "500";
+    label.style.whiteSpace = "nowrap";
+
+    name.replaceChildren(
+      document.createTextNode(`${item.name} `),
+      separator,
+      label
+    );
+
+    const content = tile.shadowRoot
+      ?.querySelector("ha-tile-container")
+      ?.shadowRoot?.querySelector(".content");
+    if (content) {
+      content.style.paddingTop = "8px";
+      content.style.paddingBottom = "8px";
+    }
+  }
+
+  _queueDecorate(tile) {
+    const item = this._tileItems.get(tile);
+    if (!item) return;
+    const decorate = () => this._decorateTile(tile, item);
+    decorate();
+    const pending = tile?.updateComplete;
+    if (pending && typeof pending.then === "function") {
+      pending.then(decorate, () => {});
+    }
+  }
+
   _signature(model) {
     return model.items
-      .map((x) => [x.entityId, x.name, x.icon, x.color].join("|"))
+      .map((x) =>
+        [
+          x.entityId,
+          x.name,
+          x.icon,
+          x.color,
+          x.transport,
+          x.areaId,
+        ].join("|")
+      )
       .join(";");
   }
 
@@ -357,12 +610,13 @@ class NonThreadDevicesCard extends HTMLElement {
     this._render(model);
   }
 
-  _render(model) {
+  async _render(model) {
     const token = ++this._renderToken;
     const root = this.shadowRoot;
     const count = model.items.length;
-    const summary = `Smart-home devices connected outside the Thread mesh (Wi-Fi / network). <strong>${count}</strong> devices: ${model.climate.length} climate, ${model.devices.length} other devices, ${model.cameras.length} cameras.`;
-    const combined = [...model.devices, ...model.cameras];
+    const matterCount = model.items.filter((x) => x.transport === "matter").length;
+    const summary = `Smart-home devices connected outside the Thread mesh. <strong>${matterCount}</strong> Matter over Wi-Fi, <strong>${count - matterCount}</strong> Wi-Fi: ${model.climate.length} climate, ${model.devices.length} other devices, ${model.cameras.length} cameras.`;
+    const floors = this._groupedItems(model.items);
 
     root.innerHTML = `
       <style>
@@ -374,9 +628,8 @@ class NonThreadDevicesCard extends HTMLElement {
           margin: 0 0 8px;
         }
         .summary strong { color: var(--primary-text-color, #212121); }
-        .section { margin-top: 16px; }
-        .section:first-of-type { margin-top: 0; }
-        .section-head {
+        .floor + .floor { margin-top: 20px; }
+        .floor-head {
           display: flex;
           align-items: center;
           gap: 8px;
@@ -386,8 +639,25 @@ class NonThreadDevicesCard extends HTMLElement {
           line-height: 1.3;
           margin: 0 0 8px;
         }
-        .section-head ha-icon {
+        .floor-head ha-icon {
           --mdc-icon-size: 24px;
+          color: var(--primary-color, #03a9f4);
+        }
+        .type + .type { margin-top: 12px; }
+        .type-head {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          color: var(--secondary-text-color, #727272);
+          font-size: 12px;
+          font-weight: 600;
+          letter-spacing: 0.06em;
+          line-height: 1.3;
+          margin: 0 0 6px 2px;
+          text-transform: uppercase;
+        }
+        .type-head ha-icon {
+          --mdc-icon-size: 18px;
           color: var(--primary-color, #03a9f4);
         }
         .grid {
@@ -402,23 +672,22 @@ class NonThreadDevicesCard extends HTMLElement {
           .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
         }
         .grid > * { min-width: 0; }
+        .tile-item { min-width: 0; }
         .empty {
           color: var(--secondary-text-color, #727272);
           padding: 8px 0;
         }
       </style>
       <div class="summary">${summary}</div>
-      ${model.climate.length ? `
-        <section class="section" data-section="climate">
-          <div class="section-head"><ha-icon icon="mdi:thermostat"></ha-icon><span>Climate</span></div>
-          <div class="grid" data-grid="climate"></div>
-        </section>` : ""}
-      ${combined.length ? `
-        <section class="section" data-section="devices">
-          <div class="section-head"><ha-icon icon="mdi:devices"></ha-icon><span>Devices &amp; Cameras</span></div>
-          <div class="grid" data-grid="devices"></div>
-        </section>` : ""}
-      ${!count ? `<div class="empty">No non-Thread smart devices found.</div>` : ""}
+      ${floors.length ? floors.map((floor) => `
+        <section class="floor" data-floor="${esc(floor.id || "unassigned")}">
+          <div class="floor-head"><ha-icon icon="${esc(floor.icon)}"></ha-icon><span>${esc(floor.name)}</span></div>
+          ${floor.types.map((type) => `
+            <section class="type" data-type="${esc(type.key)}">
+              <div class="type-head"><ha-icon icon="${esc(type.icon)}"></ha-icon><span>${esc(type.label)}</span></div>
+              <div class="grid" data-grid="${esc(`${floor.id || "unassigned"}:${type.key}`)}"></div>
+            </section>`).join("")}
+        </section>`).join("") : `<div class="empty">No non-Thread smart devices found.</div>`}
     `;
 
     const appendTiles = async (gridSelector, entries) => {
@@ -467,12 +736,21 @@ class NonThreadDevicesCard extends HTMLElement {
           // Native tile cards accept hass; ignore non-card fallback elements.
         }
         this._tiles.push(tile);
-        grid.appendChild(tile);
+        this._tileItems.set(tile, item);
+        this._queueDecorate(tile);
+        const wrap = document.createElement("div");
+        wrap.className = "tile-item";
+        wrap.appendChild(tile);
+        grid.appendChild(wrap);
       }
     };
 
-    appendTiles('[data-grid="climate"]', model.climate);
-    appendTiles('[data-grid="devices"]', combined);
+    for (const floor of floors) {
+      for (const type of floor.types) {
+        const gridKey = `${floor.id || "unassigned"}:${type.key}`;
+        await appendTiles(`[data-grid="${gridKey}"]`, type.items);
+      }
+    }
   }
 }
 
@@ -484,6 +762,6 @@ if (!window.customCards.some((c) => c.type === "non-thread-devices-card")) {
   window.customCards.push({
     type: "non-thread-devices-card",
     name: "Non-Thread Devices",
-    description: "Auto-discovers non-Thread smart-home devices and groups them by category.",
+    description: "Auto-discovers non-Thread smart-home devices and groups them by floor, type, and protocol.",
   });
 }

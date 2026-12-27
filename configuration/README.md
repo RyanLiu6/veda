@@ -1,8 +1,7 @@
 # Configuration
 
 Reference configuration files for the HA setup. Only the files listed below
-are synced automatically; snippets, examples, and button-card templates are
-maintained manually.
+are synced automatically; snippets and examples are maintained manually.
 
 | File | Sync | Purpose |
 |---|---|---|

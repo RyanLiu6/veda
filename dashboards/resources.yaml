@@ -1,22 +1,22 @@
 - url: /uix/uix.js?v=10.0.0
   id: cd7ac7fc58ee46a695dfb1370596c1bd
-- url: /local/community/lovelace-auto-entities/auto-entities.js?v=1.16.1
-  id: auto_entities_v1161
-- url: /dreame_vacuum/frontend.js?v=c40519d4a3b537414c63704ac3de1008
-  id: 1c3693b2003b44bd878d00f687830eda
-- url: /local/community/thread-mesh/thread-mesh-card.js?v=1.0.7
+- url: /local/community/thread-mesh/thread-mesh-card.js?v=1.1.0
   id: thread_mesh_card_v107
-- url: /local/community/outlined/outlined-weather-card.js?v=2.1.0
+- url: /local/community/outlined/outlined-weather-card.js?v=3.0.1
   id: outlined_weather_card_v1
-- url: /local/community/outlined/outlined-energy-card.js?v=2.3.0
+- url: /local/community/outlined/outlined-energy-card.js?v=3.0.1
   id: outlined_energy_card_v1
-- url: /local/community/button-card/button-card.js?v=7.1.1
-  id: button_card_7_1_1
-- url: /local/community/origami-weather/origami-weather.js?v=3
-  id: origami_weather
-- url: /local/community/origami-vacuum/origami-vacuum-card.js?v=2.0.1
-  id: origami_vacuum_card
-- url: /local/community/non-thread-devices/non-thread-devices-card.js?v=1.0.2
+- url: /local/community/non-thread-devices/non-thread-devices-card.js?v=1.4.0
   id: non_thread_devices_card_v100
 - url: /webrtc/webrtc-camera.js?v=b778b6f8
   id: 4bab56aed68648c69771bc866d45e055
+- url: /dreame_vacuum/frontend.js?v=d6c6f7e8e76748114c63704ac3de1008
+  id: 6af16f644cda49b9868cfe4e4bf354c8
+- url: /local/community/homekit-room/homekit-room-card.js?v=2.3.4
+  id: 4190921406434f35a41b8b77b7224833
+- url: /local/community/homekit-room/homekit-extra-cards.js?v=1.3.2
+  id: a721ff83428d4cc6a5b520488b0d8d46
+- url: /local/community/origami-weather/origami-weather.js?v=3
+  id: 0d05ddb51ffd4e71845fb10d48828f62
+- url: /local/community/origami-vacuum/origami-vacuum-card.js?v=2.1.0
+  id: f87c43f8e2cd4a549e2fd8e3a75fdbfc

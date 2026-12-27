@@ -6,13 +6,18 @@ views:
   cards:
   - type: vertical-stack
     cards:
-    - type: horizontal-stack
-      cards:
-      - type: tile
-        entity: sensor.tesla_trip
-        name: Tesla
-        icon: mdi:car-electric
-        vertical: true
+    - type: custom:homekit-board-card
+      sections:
+      - title: ''
+        icon: ''
+        layout: auto-grid
+        entities:
+        - entity: sensor.tesla_trip
+          kind: metric
+          metric: status
+          format: state
+          name: Tesla
+          icon: mdi:car-electric
     - type: conditional
       conditions:
       - condition: screen
@@ -41,20 +46,33 @@ views:
         hours_to_show: 24
         theme_mode: auto
         auto_fit: true
-    - type: horizontal-stack
-      cards:
-      - type: tile
-        entity: sensor.tesla_battery_level
-        name: Tesla Battery
-        icon: mdi:battery
-        color: green
-      - type: tile
-        entity: sensor.tesla_state
-        name: Tesla Status
-        icon: mdi:car-electric
-        color: blue
+    - type: custom:homekit-board-card
+      sections:
+      - title: ''
+        icon: ''
+        layout: auto-grid
+        entities:
+        - entity: sensor.tesla_battery_level
+          kind: metric
+          metric: battery
+          name: Tesla Battery
+          icon: mdi:battery
+          decimals: 0
+          thresholds:
+          - below: 25
+            tone: bad
+          - below: 50
+            tone: orange
+          - below: 75
+            tone: yellow
+        - entity: sensor.tesla_state
+          kind: metric
+          metric: status
+          format: state
+          name: Tesla Status
+          icon: mdi:car-electric
 - type: sections
-  max_columns: 3
+  max_columns: 2
   title: Cameras
   path: camera
   icon: mdi:cctv
@@ -66,78 +84,22 @@ views:
       heading_style: title
       icon: mdi:cctv
       grid_options:
-        columns: 36
-    - type: conditional
-      conditions:
-      - condition: screen
-        media_query: '(min-width: 768px)'
-      card:
-        type: custom:auto-entities
-        show_empty: true
-        card:
-          type: grid
-          columns: 3
-          square: false
-        card_param: cards
-        filter:
-          include:
-          - entity_id: camera.entrance_front_doorbell
-            options:
-              type: picture-entity
-              camera_view: auto
-              show_state: false
-          - entity_id: camera.living_room_u_upper_living_room
-            options:
-              type: picture-entity
-              camera_view: auto
-              show_state: false
-          - entity_id: camera.living_room_g_lower_living_room
-            options:
-              type: picture-entity
-              camera_view: auto
-              show_state: false
-        sort:
-          method: friendly_name
-        grid_options:
-          columns: 12
+        columns: 24
+    - type: custom:homekit-camera-card
+      cameras:
+      - entity: camera.entrance_front_doorbell
+        name: Entrance Front Doorbell
+        aspect_ratio: '3:4'
+        featured: true
+      - entity: camera.living_room_u_upper_living_room
+        name: Upper Living Room
+        aspect_ratio: '16:9'
+      - entity: camera.living_room_g_lower_living_room
+        name: Lower Living Room
+        aspect_ratio: '16:9'
       grid_options:
-        columns: 36
-    - type: conditional
-      conditions:
-      - condition: screen
-        media_query: '(max-width: 767px)'
-      card:
-        type: custom:auto-entities
-        show_empty: true
-        card:
-          type: grid
-          columns: 1
-          square: false
-        card_param: cards
-        filter:
-          include:
-          - entity_id: camera.entrance_front_doorbell
-            options:
-              type: picture-entity
-              camera_view: auto
-              show_state: false
-          - entity_id: camera.living_room_u_upper_living_room
-            options:
-              type: picture-entity
-              camera_view: auto
-              show_state: false
-          - entity_id: camera.living_room_g_lower_living_room
-            options:
-              type: picture-entity
-              camera_view: auto
-              show_state: false
-        sort:
-          method: friendly_name
-        grid_options:
-          columns: 12
-      grid_options:
-        columns: 36
-    column_span: 3
+        columns: 24
+    column_span: 2
 - type: sections
   max_columns: 3
   title: Alarm
@@ -150,121 +112,123 @@ views:
       heading: Alarm Control
       heading_style: title
       icon: mdi:shield-home
-    - type: alarm-panel
+      grid_options:
+        columns: 12
+    - type: custom:homekit-alarm-card
       entity: alarm_control_panel.home
       name: Home Alarm
-      states:
+      arm_modes:
       - arm_night
+      status_entity: sensor.alarmo_configured_sensors
       grid_options:
         columns: 12
-    - type: markdown
-      grid_options:
-        columns: 12
-      content: "{% set configured = state_attr('sensor.alarmo_configured_sensors', 'sensors') or [] %}\n{% set st = states('alarm_control_panel.home') %}\n{% set ns = namespace(open=[], motion=[], unavailable=[]) %}\n{% for sensor in configured %}\n  {% set eid = sensor.entity_id %}\n  {% set name = device_attr(eid, 'name_by_user') or state_attr(eid, 'friendly_name') or eid %}\n  {% if is_state(eid, 'unavailable') or is_state(eid, 'unknown') %}\n    {% set ns.unavailable = ns.unavailable + [name] %}\n  {% elif is_state(eid, 'on') and sensor.type in ['motion', 'occupancy'] %}\n    {% set ns.motion = ns.motion + [name] %}\n  {% elif is_state(eid, 'on') %}\n    {% set ns.open = ns.open + [name] %}\n  {% endif %}\n{% endfor %}\n{% if st == 'armed_night' %}\n<ha-icon icon=\"mdi:shield-moon\" style=\"color: var(--success-color, #4caf50);\"></ha-icon> **Armed Night** · {{ configured | length }} sensors monitored\n{% elif st == 'arming' %}\n<ha-icon icon=\"mdi:shield-sync\" style=\"color: var(--warning-color, #ff9800);\"></ha-icon> **Arming** · exit delay in progress\n{% elif st == 'triggered' %}\n<ha-icon icon=\"mdi:shield-alert\" style=\"color: var(--error-color, #f44336);\"></ha-icon> **Triggered** · check Recent Activity / Discord\n{% else %}\n<ha-icon icon=\"mdi:shield-off-outline\" style=\"color: var(--disabled-text-color);\"></ha-icon> **Disarmed** · Arm Night before bed\n{% endif %}\n\n{% if ns.open %}<ha-icon icon=\"mdi:alert-circle-outline\" style=\"color: var(--error-color, #f44336);\"></ha-icon> **Open:** {{ ns.open | join(', ') }}{% else %}<ha-icon icon=\"mdi:check-circle-outline\" style=\"color: var(--success-color, #4caf50);\"></ha-icon> **Perimeter ready**{% endif %}\n{% if ns.motion %}<ha-icon icon=\"mdi:motion-sensor\" style=\"color: var(--warning-color, #ff9800);\"></ha-icon> **Motion:** {{ ns.motion | join(', ') }}{% endif %}\n{% if ns.unavailable %}<ha-icon icon=\"mdi:help-circle-outline\" style=\"color: var(--disabled-text-color);\"></ha-icon> **Unavailable:** {{ ns.unavailable | join(', ') }}{% endif %}\n"
   - type: grid
     cards:
-    - type: heading
-      heading: Water Leak Sensors
-      heading_style: title
-      icon: mdi:water-alert
-    - type: custom:auto-entities
-      show_empty: false
-      card:
-        type: grid
-        columns: 2
-        square: false
-      card_param: cards
-      filter:
+    - type: custom:homekit-board-card
+      sections:
+      - title: Water Leak Sensors · Ground
+        icon: mdi:home-floor-1
+        layout: status-grid
+        sort: true
         include:
         - domain: binary_sensor
           attributes:
             device_class: moisture
+          floor_id: downstairs
           options:
-            type: tile
-      sort:
-        method: friendly_name
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: heading
-      heading: Access
-      heading_style: title
-      icon: mdi:lock
-    - type: tile
-      entity: lock.aqara_smart_lock_u400
-      name: Front Door
-      icon: mdi:door-closed-lock
-      color: indigo
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: lock.garage_garage_door_opener_lock
-      name: GDO blaQ Lock
-      icon: mdi:garage-lock
-      color: teal
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: cover.garage_garage_door_opener_garage_door
-      name: Garage Door
-      icon: mdi:garage
-      color: amber
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: heading
-      heading: Automations
-      heading_style: title
-      icon: mdi:robot
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      grid_options:
-        columns: 12
-      entities:
-      - entity: input_boolean.vacation_mode
-        name: Vacation Mode
-        icon: mdi:airplane
-      - entity: automation.alarm_auto_disarm_at_7_00_am
-      - entity: automation.alarm_lock_control_discord_log
-      - entity: automation.alarm_sensor_activity_discord_log_fine_tuning
-    - type: button
-      name: Alarmo Settings
-      icon: mdi:shield-cog-outline
-      tap_action:
-        action: navigate
-        navigation_path: /alarmo
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: heading
-      heading: Sensors
-      heading_style: title
-      icon: mdi:radar
-    - type: custom:auto-entities
-      show_empty: true
-      card:
-        type: grid
-        columns: 2
-        square: false
-      card_param: cards
-      filter:
+            kind: binary
+      - title: Water Leak Sensors · Upper
+        icon: mdi:home-floor-2
+        layout: status-grid
+        sort: true
         include:
         - domain: binary_sensor
           attributes:
-            device_class: door
+            device_class: moisture
+          floor_id: upstairs
           options:
-            type: tile
+            kind: binary
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: custom:homekit-board-card
+      sections:
+      - title: Access
+        icon: mdi:lock
+        layout: tile-grid
+        entities:
+        - entity: lock.entrance_front_door_lock
+          kind: lock
+          name: Front Door
+          icon: mdi:door-closed-lock
+        - entity: lock.garage_garage_door_opener_lock
+          kind: lock
+          name: GDO blaQ Lock
+          icon: mdi:garage-lock
+        - entity: cover.garage_garage_door_opener_garage_door
+          kind: cover
+          name: Garage Door
+          icon: mdi:garage
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: custom:homekit-board-card
+      sections:
+      - title: Automations
+        icon: mdi:robot
+        layout: tile-grid
+        entities:
+        - entity: input_boolean.vacation_mode
+          kind: toggle
+          name: Vacation Mode
+          icon: mdi:airplane
+        - entity: automation.alarm_auto_disarm_at_7_00_am
+          kind: toggle
+          icon: mdi:robot
+        - entity: automation.alarm_lock_control_discord_log
+          kind: toggle
+          icon: mdi:robot
+        - entity: automation.alarm_sensor_activity_discord_log_fine_tuning
+          kind: toggle
+          icon: mdi:robot
+        - navigation_path: /alarmo
+          name: Alarmo Settings
+          icon: mdi:cog-outline
+          action_label: Open
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: custom:homekit-board-card
+      sections:
+      - title: Sensors · Ground
+        icon: mdi:home-floor-1
+        layout: status-grid
+        sort: true
+        include:
         - domain: binary_sensor
           attributes:
-            device_class: window
+            device_class:
+            - door
+            - window
+          floor_id: downstairs
           options:
-            type: tile
-      sort:
-        method: friendly_name
+            kind: binary
+      - title: Sensors · Upper
+        icon: mdi:home-floor-2
+        layout: status-grid
+        sort: true
+        include:
+        - domain: binary_sensor
+          attributes:
+            device_class:
+            - door
+            - window
+          floor_id: upstairs
+          options:
+            kind: binary
       grid_options:
         columns: 12
   - type: grid
@@ -273,11 +237,12 @@ views:
       heading: Recent Activity
       heading_style: title
       icon: mdi:history
+      grid_options: {}
     - type: logbook
       target:
         entity_id:
         - alarm_control_panel.home
-        - lock.aqara_smart_lock_u400
+        - lock.entrance_front_door_lock
         - lock.garage_garage_door_opener_lock
       hours_to_show: 24
       grid_options:

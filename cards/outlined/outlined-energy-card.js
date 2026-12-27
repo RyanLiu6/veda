@@ -3,10 +3,8 @@
  * plus weekly usage share bars. Uses recorder/statistics_during_period only.
  */
 const ENERGY_COLORS = [
-  "var(--graph-color-1, #8839ef)", "var(--graph-color-7, #04a5e5)", "var(--graph-color-2, #40a02b)",
-  "var(--graph-color-6, #df8e1d)", "var(--graph-color-3, #d20f39)", "var(--graph-color-10, #fe640b)",
-  "var(--graph-color-11, #179299)", "var(--graph-color-5, #ea76cb)", "var(--graph-color-4, #1e66f5)",
-  "var(--graph-color-8, #e64553)", "var(--graph-color-9, #7287fd)", "var(--graph-color-12, #dc8a78)",
+  "#0a84ff", "#30d158", "#5e5ce6", "#ff9f0a", "#64d2ff", "#ff453a",
+  "#bf5af2", "#40c8e0", "#ffd60a", "#ff375f", "#63e6e2", "#ac8e68",
 ];
 
 function localHourLabel(ms) {
@@ -84,62 +82,110 @@ class OutlinedEnergyCard extends HTMLElement {
   _build() {
     const style = document.createElement("style");
     style.textContent = `
-      :host { display: block; }
-      ha-card { background: var(--ha-card-background, var(--card-background-color)); border: 1px solid var(--divider-color, rgba(127,127,127,.25)); border-radius: var(--ha-card-border-radius, 1rem); box-shadow: none; color: var(--primary-text-color); }
-      .oe { padding: 14px 16px 12px; }
-      .oe-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-      .oe-head ha-icon { color: var(--primary-color, #ff9800); --mdc-icon-size: 20px; }
-      .oe-title { font-size: 14px; font-weight: 650; flex: 1; }
-      .oe-sub { font-size: 11px; color: var(--secondary-text-color); }
-      .oe-summary { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; margin-bottom: 10px; padding: 9px 11px; border: 1px solid var(--divider-color, rgba(127,127,127,.22)); border-radius: 12px; }
-      .oe-sum-item { display: flex; flex-direction: column; gap: 1px; }
-      .oe-sum-label { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--secondary-text-color); }
-      .oe-sum-val { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
-      .oe-sum-note { font-size: 11px; color: var(--secondary-text-color); margin-left: auto; align-self: center; }
-      .oe-section-label { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--secondary-text-color); margin: 12px 0 6px; }
+      :host {
+        display: block;
+        --oe-surface: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+        --oe-line: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
+      }
+      ha-card {
+        background: var(--ha-card-background, var(--card-background-color));
+        border: 0;
+        border-radius: var(--ha-card-border-radius, 22px);
+        box-shadow: var(--ha-card-box-shadow, none);
+        color: var(--primary-text-color);
+        font-family: var(--ha-font-family-body, inherit);
+      }
+      .oe { padding: 18px 20px 16px; }
+      .oe-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+      .oe-head ha-icon {
+        box-sizing: border-box;
+        width: 36px;
+        height: 36px;
+        padding: 8px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--primary-color) 13%, transparent);
+        color: var(--primary-color);
+        --mdc-icon-size: 20px;
+        flex: none;
+      }
+      .oe-title { font-size: 20px; font-weight: 600; letter-spacing: -.02em; flex: 1; }
+      .oe-sub { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; }
+      .oe-summary { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin-bottom: 16px; }
+      .oe-sum-item { display: flex; flex-direction: column; gap: 3px; flex: 1 1 120px; padding: 11px 13px; border-radius: 16px; background: var(--oe-surface); min-width: 0; }
+      .oe-sum-label { font-size: 11px; font-weight: 600; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .oe-sum-val { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+      .oe-sum-note { font-size: 11px; color: var(--secondary-text-color); align-self: center; padding: 0 4px; }
+      .oe-section-label { font-size: 12px; font-weight: 600; color: var(--secondary-text-color); margin: 14px 0 8px; }
 
       /* ---- stacked column chart ---- */
       .oe-chart-wrap { position: relative; }
-      .oe-chart { display: flex; align-items: stretch; gap: 1px; height: clamp(120px, 12vw + 40px, 280px); padding: 2px 2px 0; box-sizing: border-box; cursor: crosshair; user-select: none; -webkit-user-select: none; }
-      .oe-col { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column-reverse; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent); }
-      .oe-col.sel { outline: 1.5px solid var(--primary-text-color); outline-offset: -1px; }
-      .oe-col.hov::after { content: ""; position: absolute; inset: 0; background: rgba(var(--catppuccin-text-rgb, 76, 79, 105), .14); }
+      .oe-chart {
+        display: flex;
+        align-items: stretch;
+        gap: 2px;
+        height: clamp(150px, 14vw + 44px, 300px);
+        padding: 12px 10px 6px;
+        box-sizing: border-box;
+        cursor: crosshair;
+        user-select: none;
+        -webkit-user-select: none;
+        background: var(--oe-surface);
+        border-radius: 18px;
+      }
+      .oe-col { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column-reverse; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+      .oe-col.sel { outline: 2px solid var(--primary-text-color); outline-offset: -1px; }
+      .oe-col.hov::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--primary-text-color) 9%, transparent); }
       .oe-col-seg { width: 100%; flex: 0 0 auto; min-height: 0; }
-      .oe-axis { display: flex; gap: 1px; padding: 3px 2px 0; }
-      .oe-axis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 9.5px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: visible; }
-      .oe-y { position: absolute; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; padding: 2px 0 4px; opacity: 0; transition: opacity .12s ease; text-align: right; }
-      .oe-y span { background: rgba(var(--catppuccin-base-rgb, 239, 241, 245), .78); padding: 0 3px; border-radius: 3px; }
-      .oe-chart-wrap:hover .oe-y, .oe-chart-wrap.has-sel .oe-y { opacity: .8; }
+      .oe-axis { display: flex; gap: 2px; padding: 5px 10px 0; }
+      .oe-axis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 10px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: visible; }
+      .oe-y { position: absolute; right: 12px; top: 12px; bottom: 6px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; padding: 0; opacity: 0; transition: opacity .12s ease; text-align: right; }
+      .oe-y span { background: color-mix(in srgb, var(--ha-card-background) 82%, transparent); padding: 0 4px; border-radius: 5px; }
+      .oe-chart-wrap:hover .oe-y, .oe-chart-wrap.has-sel .oe-y { opacity: 0.9; }
       .oe-y span { font-size: 9.5px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
 
       /* ---- hover / selected detail ---- */
-      .oe-detail { margin-top: 8px; border: 1px solid var(--divider-color, rgba(127,127,127,.22)); border-radius: 12px; padding: 9px 11px 10px; min-height: 34px; background: color-mix(in srgb, var(--secondary-text-color) 5%, transparent); }
-      .oe-detail-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-      .oe-detail-hour { font-size: 12.5px; font-weight: 650; }
+      .oe-detail { margin-top: 10px; border: 0; border-radius: 16px; padding: 12px 14px; min-height: 40px; background: var(--oe-surface); }
+      .oe-detail-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+      .oe-detail-hour { font-size: 13px; font-weight: 600; }
       .oe-detail-total { font-size: 12px; color: var(--secondary-text-color); margin-left: auto; font-variant-numeric: tabular-nums; }
       .oe-detail-total b { color: var(--primary-text-color); }
-      .oe-detail-fixed { font-size: 11px; color: var(--secondary-text-color); padding: 4px 0; }
-      .oe-detail-rows { display: grid; gap: 4px; }
-      .oe-detail-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 7px; font-size: 12px; }
-      .oe-dot { width: 9px; height: 9px; border-radius: 3px; }
+      .oe-detail-fixed { font-size: 12px; color: var(--secondary-text-color); padding: 3px 0; }
+      .oe-detail-rows { display: grid; gap: 6px; }
+      .oe-detail-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 12px; }
+      .oe-dot { width: 10px; height: 10px; border-radius: 50%; }
       .oe-detail-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .oe-detail-val { font-variant-numeric: tabular-nums; font-weight: 600; }
       .oe-detail-pct { width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); font-size: 11px; }
       .oe-detail-rest { font-size: 11px; color: var(--secondary-text-color); padding-top: 1px; }
 
       /* ---- weekly bars ---- */
-      .oe-week { display: grid; gap: 6px; }
-      .oe-week-row { display: grid; grid-template-columns: minmax(70px, 110px) minmax(0, 1fr) 44px 58px; align-items: center; gap: 8px; font-size: 11.5px; }
-      .oe-week-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--primary-text-color); }
-      .oe-week-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent); overflow: hidden; }
-      .oe-week-fill { display: block; height: 100%; border-radius: 4px; min-width: 2px; }
-      .oe-week-pct { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 11.5px; }
+      .oe-week { display: grid; gap: 10px; }
+      .oe-week-row { display: grid; grid-template-columns: minmax(74px, 120px) minmax(0, 1fr) 44px 60px; align-items: center; gap: 9px; font-size: 12px; }
+      .oe-week-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--primary-text-color); font-weight: 500; }
+      .oe-week-track { height: 9px; border-radius: 999px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); overflow: hidden; }
+      .oe-week-fill { display: block; height: 100%; border-radius: 999px; min-width: 3px; }
+      .oe-week-pct { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px; }
       .oe-week-kwh { text-align: right; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); font-size: 11px; }
       .oe-week-row.zero .oe-week-pct, .oe-week-row.zero .oe-week-kwh { opacity: .55; }
       .oe-week-row.zero .oe-week-fill { min-width: 0; }
       .oe-loading, .oe-error { font-size: 12px; color: var(--secondary-text-color); padding: 10px 0; }
       .oe-error { color: var(--error-color, #d32f2f); }
-      @media (max-width: 420px) { .oe-week-row { grid-template-columns: 74px minmax(0,1fr) 36px 50px; gap: 6px; } }
+      @media (max-width: 520px) {
+        .oe { padding: 16px; }
+        .oe-title { font-size: 18px; }
+        .oe-summary { gap: 8px; }
+        .oe-sum-item { flex-basis: 96px; padding: 9px 11px; }
+        .oe-sum-val { font-size: 15px; }
+        .oe-sum-note { display: none; }
+        .oe-chart { height: 190px; padding: 10px 6px 6px; gap: 1px; }
+        .oe-axis { padding: 4px 6px 0; }
+        .oe-y { right: 8px; }
+        .oe-detail { padding: 11px 12px; }
+        .oe-week-row { grid-template-columns: 76px minmax(0,1fr) 38px 52px; gap: 7px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .oe-y { transition: none; }
+      }
     `;
     this.shadowRoot.appendChild(style);
     this._card = document.createElement("ha-card");
@@ -303,9 +349,13 @@ class OutlinedEnergyCard extends HTMLElement {
       return `<div class="oe-col" data-idx="${idx}" title="${localHourLabel(row.start)} · ${row.total.toFixed(2)} kWh">${segs}</div>`;
     }).join("");
 
-    // x axis labels: show every 3 hours
+    // x axis labels: keep enough breathing room on narrow screens
+    const hourCount = this._hourRows.length;
+    const lastIdx = hourCount - 1;
+    const axisStep = hourCount > 12 ? 4 : 3;
+    const lastMajor = Math.floor(lastIdx / axisStep) * axisStep;
     const axis = this._hourRows.map((row, idx) => {
-      const ico = idx % 3 === 0 || idx === this._hourRows.length - 1;
+      const ico = idx % axisStep === 0 || (idx === lastIdx && lastIdx - lastMajor >= 2);
       return `<span>${ico ? localHourShort(row.start) : ""}</span>`;
     }).join("");
 

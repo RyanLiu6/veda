@@ -22,5 +22,6 @@ Coverage:
 - Privacy guard catches person/device-tracker entities, non-example IPs, IANA
   timezones, private notify targets, emails, distance coordinates, and
   sanitized source literals while allowing documentation IPs.
-- Committed snapshots parse, contain expected dashboard views/automations,
-  compile the shipped scripts, and retain required resource entries.
+- Committed snapshots parse, contain expected dashboard views/automations and
+  floor-grouped section definitions, compile the shipped scripts, and retain
+  only active resource entries.

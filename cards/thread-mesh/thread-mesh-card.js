@@ -381,6 +381,84 @@ class ThreadMeshCard extends HTMLElement {
           .legend .note { display: none; }
           .hint { display: none; }
         }
+        /* Apple Home skin: grouped white surface and frosted floating controls. */
+        .wrap {
+          border: 0;
+          border-radius: var(--ha-card-border-radius, 22px);
+          background: var(--tm-bg);
+          box-shadow: var(--ha-card-box-shadow, none);
+        }
+        .topbar {
+          padding: 14px 18px;
+          gap: 10px;
+          background: transparent;
+          border-bottom: 1px solid color-mix(in srgb, var(--tm-fg) 8%, transparent);
+        }
+        .heading { gap: 9px; }
+        .heading h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.025em; }
+        .heading ha-icon {
+          box-sizing: border-box;
+          width: 32px;
+          height: 32px;
+          padding: 7px;
+          border-radius: 10px;
+          background: color-mix(in srgb, var(--tm-router) 13%, transparent);
+          --mdc-icon-size: 18px;
+        }
+        .chip {
+          border: 0;
+          padding: 5px 10px;
+          background: color-mix(in srgb, var(--tm-fg) 6%, transparent);
+          font-size: 11.5px;
+          font-weight: 500;
+        }
+        button {
+          border: 0;
+          min-height: 32px;
+          padding: 6px 11px;
+          border-radius: 11px;
+          background: color-mix(in srgb, var(--tm-fg) 6%, transparent);
+          font-size: 12px;
+          font-weight: 550;
+          transition: background-color 150ms ease, transform 150ms ease;
+        }
+        button:hover { background: color-mix(in srgb, var(--tm-fg) 11%, transparent); }
+        button:active { transform: scale(0.97); }
+        .minimap {
+          border: 0;
+          border-radius: 16px;
+          background: color-mix(in srgb, var(--tm-bg) 82%, transparent);
+          -webkit-backdrop-filter: blur(18px) saturate(1.3);
+          backdrop-filter: blur(18px) saturate(1.3);
+          box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1), 0 0 0 1px color-mix(in srgb, var(--tm-fg) 8%, transparent);
+        }
+        .minimap svg { border-radius: 11px; }
+        .legend {
+          border: 0;
+          border-radius: 999px;
+          padding: 7px 12px;
+          background: color-mix(in srgb, var(--tm-bg) 82%, transparent);
+          -webkit-backdrop-filter: blur(18px) saturate(1.3);
+          backdrop-filter: blur(18px) saturate(1.3);
+          box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08), 0 0 0 1px color-mix(in srgb, var(--tm-fg) 8%, transparent);
+        }
+        .hint {
+          border: 0;
+          border-radius: 999px;
+          background: color-mix(in srgb, var(--tm-bg) 82%, transparent);
+          box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08), 0 0 0 1px color-mix(in srgb, var(--tm-fg) 8%, transparent);
+        }
+        .tooltip {
+          border: 0;
+          border-radius: 14px;
+          background: color-mix(in srgb, var(--tm-bg) 88%, transparent);
+          -webkit-backdrop-filter: blur(20px) saturate(1.3);
+          backdrop-filter: blur(20px) saturate(1.3);
+          box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16), 0 0 0 1px color-mix(in srgb, var(--tm-fg) 8%, transparent);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          button { transition: none; }
+        }
       </style>
       <div class="wrap" part="card">
         <div class="topbar">

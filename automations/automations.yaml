@@ -1,41 +1,6 @@
 # Sanitized copy of the Nexus Home Assistant automations.
 # Notification targets, personal names, secrets, and gate coordinates are
 # placeholders; see README.
-- id: '1790572467393'
-  alias: Frontend - Auto Catppuccin Theme (Day/Night)
-  description: Sets Catppuccin Latte during daytime (sunrise to sunset) and Catppuccin
-    Mocha at nighttime.
-  triggers:
-  - trigger: homeassistant
-    event: start
-  - trigger: sun
-    event: sunrise
-  - trigger: sun
-    event: sunset
-  actions:
-  - if:
-    - condition: state
-      entity_id: sun.sun
-      state: above_horizon
-    then:
-    - action: frontend.set_theme
-      data:
-        name: Catppuccin Latte
-        mode: light
-    - action: frontend.set_theme
-      data:
-        name: Catppuccin Latte
-        mode: dark
-    else:
-    - action: frontend.set_theme
-      data:
-        name: Catppuccin Mocha
-        mode: dark
-    - action: frontend.set_theme
-      data:
-        name: Catppuccin Mocha
-        mode: light
-  mode: single
 - id: grillplats_always_on
   alias: GRILLPLATS — Always On
   description: Forces GRILLPLATS plugs back on whenever they are turned off, whether
@@ -43,8 +8,8 @@
   triggers:
   - id: plug_turned_off
     entity_id:
-    - switch.grillplats_plug_4
-    - switch.grillplats_plug_3
+    - switch.garage_mini_freezer_plug
+    - switch.office_mini_fridge_plug
     from:
     - 'on'
     to:
@@ -60,11 +25,11 @@
   - condition: or
     conditions:
     - condition: state
-      entity_id: switch.grillplats_plug_4
+      entity_id: switch.garage_mini_freezer_plug
       state:
       - 'off'
     - condition: state
-      entity_id: switch.grillplats_plug_3
+      entity_id: switch.office_mini_fridge_plug
       state:
       - 'off'
   actions:
@@ -76,8 +41,8 @@
         seconds: 2
   - target:
       entity_id:
-      - switch.grillplats_plug_4
-      - switch.grillplats_plug_3
+      - switch.garage_mini_freezer_plug
+      - switch.office_mini_fridge_plug
     action: switch.turn_on
     data: {}
   - data:
@@ -93,17 +58,17 @@
   - id: occupied
     trigger: state
     entity_id:
-    - binary_sensor.lwr02_occupancy
+    - binary_sensor.gaming_room_lwr02_occupancy
     to: 'on'
   - id: dark
     trigger: numeric_state
     entity_id:
-    - sensor.lwr02_illuminance
+    - sensor.gaming_room_lwr02_illuminance
     below: 120
   - id: clear
     trigger: state
     entity_id:
-    - binary_sensor.lwr02_occupancy
+    - binary_sensor.gaming_room_lwr02_occupancy
     to: 'off'
     for:
       seconds: 60
@@ -137,13 +102,13 @@
         entity_id: input_boolean.gaming_room_light_manual_off
         state: 'off'
       - condition: state
-        entity_id: binary_sensor.lwr02_occupancy
+        entity_id: binary_sensor.gaming_room_lwr02_occupancy
         state: 'on'
       - condition: state
         entity_id: light.gaming_room_ms01_light
         state: 'off'
       - condition: numeric_state
-        entity_id: sensor.lwr02_illuminance
+        entity_id: sensor.gaming_room_lwr02_illuminance
         below: 120
       - condition: template
         value_template: '{{ (now() - states.light.gaming_room_ms01_light.last_changed).total_seconds()
@@ -156,7 +121,7 @@
       - condition: trigger
         id: manual_off
       - condition: state
-        entity_id: binary_sensor.lwr02_occupancy
+        entity_id: binary_sensor.gaming_room_lwr02_occupancy
         state: 'on'
       - condition: template
         value_template: '{{ trigger.to_state.context.user_id is not none or trigger.to_state.context.parent_id
@@ -183,10 +148,10 @@
   mode: restart
 - id: '1795593346834'
   alias: Living Room — Motion & Occupancy Light
-  description: Turns Couch Lights ON (100%) when LWR02 radar or Fregata AI sees someone
+  description: Turns Living Room Lights ON (100%) when LWR02 radar or Fregata AI sees someone
     and room is dim (<250 lx). Keeps lights ON for 2 minutes after last presence or Fregata
     speech/laughter/chatter, then turns OFF. A manual off while occupied stays off until the room clears.
-    Skipped during Vacation Mode.
+    Skipped during Vacation Mode or while Guest Mode is on.
   triggers:
   - alias: Room became occupied (LWR02 radar or Fregata person)
     id: occupied
@@ -198,7 +163,7 @@
     id: dark
     trigger: numeric_state
     entity_id:
-    - sensor.lwr02_illuminance_2
+    - sensor.living_room_u_lwr02_illuminance
     below: 250
   - alias: Room clear for 2m (no radar, person, or speech/laughter/chatter)
     id: clear
@@ -209,7 +174,7 @@
   - alias: Light turned off while still occupied
     id: relight
     trigger: state
-    entity_id: light.eve_dimmer_switch_20ecq4101
+    entity_id: light.living_room_u_lights
     from: 'on'
     to: 'off'
     for:
@@ -217,12 +182,15 @@
   - alias: Light turned off manually
     id: manual_off
     trigger: state
-    entity_id: light.eve_dimmer_switch_20ecq4101
+    entity_id: light.living_room_u_lights
     from: 'on'
     to: 'off'
   conditions:
   - condition: state
     entity_id: input_boolean.vacation_mode
+    state: 'off'
+  - condition: state
+    entity_id: input_boolean.guests_over
     state: 'off'
   actions:
   - choose:
@@ -239,18 +207,18 @@
         entity_id: binary_sensor.living_room_u_combined_occupancy
         state: 'on'
       - condition: state
-        entity_id: light.eve_dimmer_switch_20ecq4101
+        entity_id: light.living_room_u_lights
         state: 'off'
       - condition: numeric_state
-        entity_id: sensor.lwr02_illuminance_2
+        entity_id: sensor.living_room_u_lwr02_illuminance
         below: 250
       - condition: template
-        value_template: '{{ (now() - states.light.eve_dimmer_switch_20ecq4101.last_changed).total_seconds()
+        value_template: '{{ (now() - states.light.living_room_u_lights.last_changed).total_seconds()
           > 5 }}'
       sequence:
       - action: light.turn_on
         target:
-          entity_id: light.eve_dimmer_switch_20ecq4101
+          entity_id: light.living_room_u_lights
         data:
           brightness_pct: 100
     - conditions:
@@ -275,12 +243,12 @@
           entity_id: input_boolean.living_room_light_manual_off
       - if:
         - condition: state
-          entity_id: light.eve_dimmer_switch_20ecq4101
+          entity_id: light.living_room_u_lights
           state: 'on'
         then:
         - action: light.turn_off
           target:
-            entity_id: light.eve_dimmer_switch_20ecq4101
+            entity_id: light.living_room_u_lights
   mode: restart
 - id: vacation_mode_execute_schedule
   alias: Vacation Mode — Execute Schedule
@@ -497,7 +465,7 @@
   triggers:
   - trigger: numeric_state
     entity_id:
-    - sensor.alpstuga_air_quality_monitor_carbon_dioxide
+    - sensor.office_air_quality_monitor_carbon_dioxide
     - sensor.master_bedroom_air_quality_monitor_carbon_dioxide
     above: 1200
     for:
@@ -1284,7 +1252,7 @@
       - action: lock.lock
         target:
           entity_id:
-          - lock.aqara_smart_lock_u400
+          - lock.entrance_front_door_lock
           - lock.garage_garage_door_opener_lock
         continue_on_error: true
     - conditions:
@@ -1294,7 +1262,7 @@
       - action: lock.lock
         target:
           entity_id:
-          - lock.aqara_smart_lock_u400
+          - lock.entrance_front_door_lock
           - lock.garage_garage_door_opener_lock
         continue_on_error: true
       - action: rest_command.discord_alarm_log
@@ -1355,30 +1323,6 @@
       name: Alarm Sensor Log
       message: "{{ trigger.event.data.new_state.name }} fired while alarm was {{ states('alarm_control_panel.home') }}."
   mode: queued
-- id: alarm_auto_disarm_morning
-  alias: Alarm — Auto-Disarm at 7:00 AM
-  description: Disarms Alarmo at 7:00 AM only when it is armed_night and Vacation
-    Mode is off. It never disarms armed_away, armed_home, pending, or triggered.
-  triggers:
-  - trigger: time
-    at: '07:00:00'
-  conditions:
-  - condition: state
-    entity_id: alarm_control_panel.home
-    state: armed_night
-  - condition: state
-    entity_id: input_boolean.vacation_mode
-    state: 'off'
-  actions:
-  - action: alarm_control_panel.alarm_disarm
-    target:
-      entity_id: alarm_control_panel.home
-    data:
-      code: !secret alarm_auto_disarm_pin
-  - action: rest_command.discord_alarm_log
-    data:
-      message: "☀️ **Alarm Auto-Disarmed** at 07:00 AM."
-  mode: single
 - id: bedroom_button_2_all_lights_off
   alias: "Bedroom Button 2 — All Lights Off"
   description: Turns off every configured light when Button 2 on the bedroom IKEA BILRESA
@@ -1386,8 +1330,8 @@
     included automatically.
   triggers:
   - trigger: state
-    entity_id: event.master_bedroom_button_button_2
-    not_from:
+    entity_id: event.master_bedroom_button_2
+    not_to:
     - unavailable
     - unknown
   conditions:
@@ -1396,7 +1340,7 @@
   actions:
   - if:
     - condition: state
-      entity_id: binary_sensor.lwr02_occupancy
+      entity_id: binary_sensor.gaming_room_lwr02_occupancy
       state: 'on'
     then:
     - action: input_boolean.turn_on
@@ -1413,4 +1357,130 @@
   - action: light.turn_off
     target:
       entity_id: all
+  mode: single
+- id: bedroom_button_1_master_bedroom_govee
+  alias: "Bedroom Button 1 — Master Bedroom Govee"
+  description: >-
+    Top button on the bedroom IKEA BILRESA: single press turns the Govee strip on at
+    100% orange-yellow for everyday lighting; double press sets 25% orange for
+    bedtime browsing.
+  triggers:
+  - trigger: state
+    entity_id: event.master_bedroom_button_1
+    not_to:
+    - unavailable
+    - unknown
+  conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type in ['multi_press_1', 'multi_press_2'] }}"
+  actions:
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_1' }}"
+      sequence:
+      - action: light.turn_on
+        target:
+          entity_id: light.master_bedroom_govee_led_strip
+        data:
+          brightness_pct: 100
+          rgb_color:
+          - 255
+          - 174
+          - 66
+    - conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_2' }}"
+      sequence:
+      - action: light.turn_on
+        target:
+          entity_id: light.master_bedroom_govee_led_strip
+        data:
+          brightness_pct: 25
+          rgb_color:
+          - 255
+          - 111
+          - 18
+  mode: queued
+- id: office_button_1_lights_on
+  alias: Office Button 1 — Lights On
+  description: Single-press top button on the office BILRESA turns on the IKEA
+    lamp and the MS01 light. The lamp then follows adaptive color temperature.
+  triggers:
+  - trigger: state
+    entity_id: event.office_button_1
+    not_to:
+    - unavailable
+    - unknown
+  conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_1' }}"
+  actions:
+  - action: light.turn_on
+    target:
+      entity_id:
+      - light.office_lamp
+      - light.office_ms01_light
+  mode: queued
+- id: office_button_2_lights_off
+  alias: Office Button 2 — Lights Off
+  description: Single-press bottom button on the office BILRESA turns off both the
+    IKEA lamp and the MS01 light.
+  triggers:
+  - trigger: state
+    entity_id: event.office_button_2
+    not_to:
+    - unavailable
+    - unknown
+  conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_1' }}"
+  actions:
+  - action: light.turn_off
+    target:
+      entity_id:
+      - light.office_lamp
+      - light.office_ms01_light
+  mode: queued
+- id: office_lamp_adaptive_lighting
+  alias: Office Lamp — Adaptive Light
+  description: >-
+    Keeps the office IKEA lamp on an adaptive white balance while it is on:
+    warm 2200 K overnight, easing to 5200 K through the morning, daytime
+    neutral through 4 PM, then warming back to 2200 K by 9 PM. Preserves the
+    lamp's current brightness.
+  triggers:
+  - trigger: state
+    entity_id: light.office_lamp
+    to: "on"
+  - trigger: time_pattern
+    minutes: /15
+  - trigger: homeassistant
+    event: start
+  conditions:
+  - condition: state
+    entity_id: light.office_lamp
+    state: "on"
+  actions:
+  - variables:
+      target_kelvin: >-
+        {% set m = now().hour * 60 + now().minute %}
+        {% if m < 360 %}2200
+        {% elif m < 540 %}{{ (2200 + (m - 360) * 3000 / 180) | round | int }}
+        {% elif m < 960 %}5200
+        {% elif m < 1260 %}{{ (5200 - (m - 960) * 3000 / 300) | round | int }}
+        {% else %}2200{% endif %}
+  - if:
+    - condition: template
+      value_template: >-
+        {% set current = state_attr('light.office_lamp', 'color_temp_kelvin') | int(0) %}
+        {{ current == 0 or (current - target_kelvin | int(0)) | abs > 80 }}
+    then:
+    - action: light.turn_on
+      target:
+        entity_id: light.office_lamp
+      data:
+        color_temp_kelvin: "{{ target_kelvin | int(0) }}"
+        brightness: "{{ state_attr('light.office_lamp', 'brightness') | int(255) }}"
+        transition: 2
   mode: single
