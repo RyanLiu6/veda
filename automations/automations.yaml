@@ -1362,7 +1362,7 @@
   alias: "Bedroom Button 1 — Master Bedroom Govee"
   description: >-
     Top button on the bedroom IKEA BILRESA: single press turns the Govee strip on at
-    100% orange-yellow for everyday lighting; double press sets 25% orange for
+    100% orange-yellow for everyday lighting; double press sets 25% purple for
     bedtime browsing.
   triggers:
   - trigger: state
@@ -1398,9 +1398,9 @@
         data:
           brightness_pct: 25
           rgb_color:
-          - 255
-          - 111
-          - 18
+          - 191
+          - 90
+          - 242
   mode: queued
 - id: office_button_1_lights_on
   alias: Office Button 1 — Lights On
