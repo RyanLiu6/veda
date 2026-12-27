@@ -16,7 +16,7 @@ coordinates become `0.0` placeholders.
   - GRILLPLATS always-on guard restarts its plug.
 - **Buttons / adaptive lighting**
   - Master-bedroom dual button: Button 1 single press turns the Govee LED
-    strip on at 100% warm orange-white for everyday light; double press sets
+    strip on at 100% rich orange for everyday light; double press sets
     25% purple for bedtime browsing. Button 2 turns off every light and
     sets the occupancy manual-off latches.
   - Office dual button: Button 1 turns on the IKEA lamp and MS01 light;

@@ -1336,7 +1336,8 @@
     - unknown
   conditions:
   - condition: template
-    value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_1' }}"
+    value_template: >-
+      {{ trigger.to_state is not none and (trigger.to_state.attributes.event_type | default('')) == 'multi_press_1' }}
   actions:
   - if:
     - condition: state
@@ -1362,7 +1363,7 @@
   alias: "Bedroom Button 1 — Master Bedroom Govee"
   description: >-
     Top button on the bedroom IKEA BILRESA: single press turns the Govee strip on at
-    100% orange-yellow for everyday lighting; double press sets 25% purple for
+    100% rich orange for everyday lighting; double press sets 25% purple for
     bedtime browsing.
   triggers:
   - trigger: state
@@ -1372,12 +1373,16 @@
     - unknown
   conditions:
   - condition: template
-    value_template: "{{ trigger.to_state.attributes.event_type in ['multi_press_1', 'multi_press_2'] }}"
+    value_template: >-
+      {{ trigger.to_state is not none
+         and (trigger.to_state.attributes.event_type | default('')) in ['multi_press_1', 'multi_press_2'] }}
   actions:
   - choose:
     - conditions:
       - condition: template
-        value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_1' }}"
+        value_template: >-
+          {{ trigger.to_state is not none
+             and (trigger.to_state.attributes.event_type | default('')) == 'multi_press_1' }}
       sequence:
       - action: light.turn_on
         target:
@@ -1386,11 +1391,13 @@
           brightness_pct: 100
           rgb_color:
           - 255
-          - 174
-          - 66
+          - 140
+          - 0
     - conditions:
       - condition: template
-        value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_2' }}"
+        value_template: >-
+          {{ trigger.to_state is not none
+             and (trigger.to_state.attributes.event_type | default('')) == 'multi_press_2' }}
       sequence:
       - action: light.turn_on
         target:
@@ -1414,7 +1421,8 @@
     - unknown
   conditions:
   - condition: template
-    value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_1' }}"
+    value_template: >-
+      {{ trigger.to_state is not none and (trigger.to_state.attributes.event_type | default('')) == 'multi_press_1' }}
   actions:
   - action: light.turn_on
     target:
@@ -1434,7 +1442,8 @@
     - unknown
   conditions:
   - condition: template
-    value_template: "{{ trigger.to_state.attributes.event_type == 'multi_press_1' }}"
+    value_template: >-
+      {{ trigger.to_state is not none and (trigger.to_state.attributes.event_type | default('')) == 'multi_press_1' }}
   actions:
   - action: light.turn_off
     target:
