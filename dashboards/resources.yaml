@@ -6,7 +6,7 @@
   id: outlined_weather_card_v1
 - url: /local/community/outlined/outlined-energy-card.js?v=3.0.1
   id: outlined_energy_card_v1
-- url: /local/community/non-thread-devices/non-thread-devices-card.js?v=1.4.0
+- url: /local/community/non-thread-devices/non-thread-devices-card.js?v=1.4.1
   id: non_thread_devices_card_v100
 - url: /webrtc/webrtc-camera.js?v=b778b6f8
   id: 4bab56aed68648c69771bc866d45e055

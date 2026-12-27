@@ -61,18 +61,6 @@ views:
     cards:
     - type: custom:homekit-board-card
       sections:
-      - title: Lights · Ground
-        icon: mdi:home-floor-1
-        layout: tile-grid
-        include:
-        - domain: light
-          floor_id: downstairs
-          options:
-            kind: light
-        exclude:
-        - light.garage_garage_door_opener_garage_light
-        - light.office_rt_be92u_led
-        sort: true
       - title: Lights · Upper
         icon: mdi:home-floor-2
         layout: tile-grid
@@ -85,29 +73,17 @@ views:
         - light.garage_garage_door_opener_garage_light
         - light.office_rt_be92u_led
         sort: true
-      - title: Security · Ground
+      - title: Lights · Ground
         icon: mdi:home-floor-1
         layout: tile-grid
-        navigation_path: /dashboard-security/alarm
         include:
-        - domain: binary_sensor
-          attributes:
-            device_class:
-            - door
-            - window
+        - domain: light
           floor_id: downstairs
           options:
-            kind: binary
-        - entity_id: lock.entrance_front_door_lock
-          floor_id: downstairs
-          options:
-            kind: lock
-            name: Front Door Lock
-        - entity_id: cover.garage_garage_door_opener_garage_door
-          floor_id: downstairs
-          options:
-            kind: cover
-            name: Garage Door
+            kind: light
+        exclude:
+        - light.garage_garage_door_opener_garage_light
+        - light.office_rt_be92u_led
         sort: true
       - title: Security · Upper
         icon: mdi:home-floor-2
@@ -129,6 +105,30 @@ views:
             name: Front Door Lock
         - entity_id: cover.garage_garage_door_opener_garage_door
           floor_id: upstairs
+          options:
+            kind: cover
+            name: Garage Door
+        sort: true
+      - title: Security · Ground
+        icon: mdi:home-floor-1
+        layout: tile-grid
+        navigation_path: /dashboard-security/alarm
+        include:
+        - domain: binary_sensor
+          attributes:
+            device_class:
+            - door
+            - window
+          floor_id: downstairs
+          options:
+            kind: binary
+        - entity_id: lock.entrance_front_door_lock
+          floor_id: downstairs
+          options:
+            kind: lock
+            name: Front Door Lock
+        - entity_id: cover.garage_garage_door_opener_garage_door
+          floor_id: downstairs
           options:
             kind: cover
             name: Garage Door
@@ -1343,22 +1343,14 @@ views:
     cards:
     - type: custom:homekit-board-card
       sections:
-      - title: MYSA
-        icon: mdi:fire
+      - title: MYSA · Upper
+        icon: mdi:home-floor-2
         layout: climate-grid
         sort: true
         entities:
-        - entity: climate.entrance_hallway_mysa_bb_v2_thermostat
-          kind: climate
-          name: Entrance
-          icon: mdi:fire
         - entity: climate.gaming_room_gaming_room_mysa_bb_v3
           kind: climate
           name: Gaming Room
-          icon: mdi:fire
-        - entity: climate.guest_bedroom_g_mysa_bb_v1_thermostat
-          kind: climate
-          name: Guest Bedroom [G]
           icon: mdi:fire
         - entity: climate.guest_washroom_u_mysa_bb_v2_thermostat
           kind: climate
@@ -1372,6 +1364,19 @@ views:
           kind: climate
           name: Master Washroom
           icon: mdi:fire
+      - title: MYSA · Ground
+        icon: mdi:home-floor-1
+        layout: climate-grid
+        sort: true
+        entities:
+        - entity: climate.entrance_hallway_mysa_bb_v2_thermostat
+          kind: climate
+          name: Entrance
+          icon: mdi:fire
+        - entity: climate.guest_bedroom_g_mysa_bb_v1_thermostat
+          kind: climate
+          name: Guest Bedroom [G]
+          icon: mdi:fire
         - entity: climate.office_mysa_v3_thermostat
           kind: climate
           name: Office
@@ -1382,8 +1387,8 @@ views:
     cards:
     - type: custom:homekit-board-card
       sections:
-      - title: A/C
-        icon: mdi:snowflake
+      - title: A/C · Upper
+        icon: mdi:home-floor-2
         layout: climate-grid
         sort: true
         entities:
@@ -1399,6 +1404,11 @@ views:
           kind: climate
           name: Master Bedroom
           icon: mdi:snowflake
+      - title: A/C · Ground
+        icon: mdi:home-floor-1
+        layout: climate-grid
+        sort: true
+        entities:
         - entity: climate.office_office_mwhma06c2as1_air_conditioner
           kind: climate
           name: Office

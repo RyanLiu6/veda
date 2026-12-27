@@ -126,17 +126,6 @@ views:
     cards:
     - type: custom:homekit-board-card
       sections:
-      - title: Water Leak Sensors · Ground
-        icon: mdi:home-floor-1
-        layout: status-grid
-        sort: true
-        include:
-        - domain: binary_sensor
-          attributes:
-            device_class: moisture
-          floor_id: downstairs
-          options:
-            kind: binary
       - title: Water Leak Sensors · Upper
         icon: mdi:home-floor-2
         layout: status-grid
@@ -146,6 +135,17 @@ views:
           attributes:
             device_class: moisture
           floor_id: upstairs
+          options:
+            kind: binary
+      - title: Water Leak Sensors · Ground
+        icon: mdi:home-floor-1
+        layout: status-grid
+        sort: true
+        include:
+        - domain: binary_sensor
+          attributes:
+            device_class: moisture
+          floor_id: downstairs
           options:
             kind: binary
       grid_options:
@@ -203,19 +203,6 @@ views:
     cards:
     - type: custom:homekit-board-card
       sections:
-      - title: Sensors · Ground
-        icon: mdi:home-floor-1
-        layout: status-grid
-        sort: true
-        include:
-        - domain: binary_sensor
-          attributes:
-            device_class:
-            - door
-            - window
-          floor_id: downstairs
-          options:
-            kind: binary
       - title: Sensors · Upper
         icon: mdi:home-floor-2
         layout: status-grid
@@ -227,6 +214,19 @@ views:
             - door
             - window
           floor_id: upstairs
+          options:
+            kind: binary
+      - title: Sensors · Ground
+        icon: mdi:home-floor-1
+        layout: status-grid
+        sort: true
+        include:
+        - domain: binary_sensor
+          attributes:
+            device_class:
+            - door
+            - window
+          floor_id: downstairs
           options:
             kind: binary
       grid_options:

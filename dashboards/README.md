@@ -21,13 +21,15 @@ reference layouts. `resources.yaml` lists the resource URLs the layouts expect.
 - Room pages use `custom:homekit-room-card`, which discovers entities by area
   automatically. The same card is embedded in the Homeslice 3D room popups;
   the room index uses `custom:homekit-rooms-card`.
-- The Home Overview splits lights and security into `Ground` and `Upper`
-  floor sections. Batteries & Plugs splits batteries and smart plugs by floor
-  (plus `Unassigned`), and Security Alarm splits water-leak and contact
-  sensors by floor. A `floor_id` filter in a `homekit-board-card` section
-  drives these groups.
-- `non-thread-devices` groups discovered devices by floor, then device type,
-  and sorts Matter over Wi-Fi before Wi-Fi within each type.
+- Floor-grouped dashboard sections follow the room order on the Rooms tab:
+  `Upper` then `Ground`. The Home Overview splits lights and security into
+  floor sections; Batteries & Plugs splits batteries and smart plugs by floor;
+  Security Alarm splits water-leak and contact sensors by floor; Climate & Air
+  splits both `MYSA` and `A/C` into floor sections. A `floor_id` filter in a
+  `homekit-board-card` section drives the filter-based groups.
+- `non-thread-devices` orders floors as on the Rooms tab (`Upper`, then
+  `Ground`), then groups by device type, and sorts Matter over Wi-Fi before
+  Wi-Fi within each type.
 - Origami Weather supplies the animated weather card on Overview and Climate &
   Air; Origami Vacuum supplies the vacuum scene cards; Outlined Weather and
   Outlined Energy provide the AQI and energy charts.

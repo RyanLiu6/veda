@@ -80,29 +80,6 @@ views:
     cards:
     - type: custom:homekit-board-card
       sections:
-      - title: Batteries · Ground
-        icon: mdi:home-floor-1
-        layout: metric-grid
-        include:
-        - domain: sensor
-          attributes:
-            device_class: battery
-          floor_id: downstairs
-          options:
-            kind: metric
-            metric: battery
-            thresholds:
-            - below: 25
-              tone: bad
-            - below: 50
-              tone: orange
-            - below: 75
-              tone: yellow
-        exclude:
-        - entity_id: '*pixel*'
-        - entity_id: '*iphone*'
-        - entity_id: '*phone*'
-        sort: state
       - title: Batteries · Upper
         icon: mdi:home-floor-2
         layout: metric-grid
@@ -126,14 +103,14 @@ views:
         - entity_id: '*iphone*'
         - entity_id: '*phone*'
         sort: state
-      - title: Batteries · Unassigned
-        icon: mdi:map-marker-question-outline
+      - title: Batteries · Ground
+        icon: mdi:home-floor-1
         layout: metric-grid
         include:
         - domain: sensor
           attributes:
             device_class: battery
-          floor_id: []
+          floor_id: downstairs
           options:
             kind: metric
             metric: battery
@@ -156,16 +133,6 @@ views:
     cards:
     - type: custom:homekit-board-card
       sections:
-      - title: Smart Plugs · Ground
-        icon: mdi:home-floor-1
-        layout: tile-grid
-        include:
-        - domain: switch
-          entity_id: '*plug*'
-          floor_id: downstairs
-          options:
-            kind: outlet
-        sort: true
       - title: Smart Plugs · Upper
         icon: mdi:home-floor-2
         layout: tile-grid
@@ -173,6 +140,16 @@ views:
         - domain: switch
           entity_id: '*plug*'
           floor_id: upstairs
+          options:
+            kind: outlet
+        sort: true
+      - title: Smart Plugs · Ground
+        icon: mdi:home-floor-1
+        layout: tile-grid
+        include:
+        - domain: switch
+          entity_id: '*plug*'
+          floor_id: downstairs
           options:
             kind: outlet
         sort: true

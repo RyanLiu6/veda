@@ -279,8 +279,9 @@ class NonThreadDevicesCard extends HTMLElement {
     const byName = (a, b) =>
       a.name.localeCompare(b.name) || a.entityId.localeCompare(b.entityId);
     const protocolRank = (item) => (item.transport === "matter" ? 0 : 1);
+    const floorRank = (floor) => (floor.id ? floor.order : -1e9);
     return [...floors.values()]
-      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+      .sort((a, b) => floorRank(b) - floorRank(a) || a.name.localeCompare(b.name))
       .map((floor) => ({
         ...floor,
         types: [...floor.types.values()]

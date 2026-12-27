@@ -252,39 +252,68 @@ def test_committed_dashboard_snapshots_have_expected_views_and_cards():
         assert "device_tracker." not in text
 
 
-def test_committed_dashboards_group_lighting_energy_and_safety_by_floor():
+def test_committed_dashboards_group_lighting_energy_safety_and_climate_by_floor():
     expected = {
-        "dashboards/home.yaml": {
-            "Lights · Ground",
+        "dashboards/home.yaml": [
             "Lights · Upper",
-            "Security · Ground",
+            "Lights · Ground",
             "Security · Upper",
-        },
-        "dashboards/energy.yaml": {
-            "Batteries · Ground",
+            "Security · Ground",
+            "MYSA · Upper",
+            "MYSA · Ground",
+            "A/C · Upper",
+            "A/C · Ground",
+        ],
+        "dashboards/energy.yaml": [
             "Batteries · Upper",
-            "Batteries · Unassigned",
-            "Smart Plugs · Ground",
+            "Batteries · Ground",
             "Smart Plugs · Upper",
-        },
-        "dashboards/security.yaml": {
-            "Water Leak Sensors · Ground",
+            "Smart Plugs · Ground",
+        ],
+        "dashboards/security.yaml": [
             "Water Leak Sensors · Upper",
-            "Sensors · Ground",
+            "Water Leak Sensors · Ground",
             "Sensors · Upper",
-        },
+            "Sensors · Ground",
+        ],
     }
-    for path, titles in expected.items():
+    climate_expected = {
+        "MYSA · Upper": [
+            "Gaming Room",
+            "Guest Washroom [U]",
+            "Master Bedroom",
+            "Master Washroom",
+        ],
+        "MYSA · Ground": ["Entrance", "Guest Bedroom [G]", "Office"],
+        "A/C · Upper": ["Gaming Room", "Living Room [U]", "Master Bedroom"],
+        "A/C · Ground": ["Office"],
+    }
+    for path, ordered in expected.items():
         config = _load_yaml(path)
+        nodes = list(_iter_dicts(config))
+        titles = [
+            node["title"]
+            for node in nodes
+            if isinstance(node.get("title"), str)
+        ]
+        expected_set = set(ordered)
+        assert [title for title in titles if title in expected_set] == ordered
+        assert "Batteries · Unassigned" not in titles
         sections = {
             node["title"]: node
-            for node in _iter_dicts(config)
+            for node in nodes
             if isinstance(node.get("title"), str) and "include" in node
         }
-        missing = titles - set(sections)
-        assert not missing, f"{path} missing floor groups: {missing}"
-        for title in titles:
-            assert "floor_id" in sections[title]["include"][0], title
+        for title in ordered:
+            if title not in climate_expected:
+                assert "floor_id" in sections[title]["include"][0], title
+        if path == "dashboards/home.yaml":
+            climate_sections = {
+                node["title"]: [entry["name"] for entry in node["entities"]]
+                for node in nodes
+                if node.get("title") in climate_expected
+            }
+            assert climate_sections == climate_expected
 
 
 def test_committed_configuration_parses_and_has_no_private_literals():
