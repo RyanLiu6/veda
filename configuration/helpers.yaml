@@ -4,6 +4,9 @@ input_boolean:
   vacation_mode:
     name: Vacation Mode
     icon: mdi:airplane
+  guests_over:
+    name: Guest Mode
+    icon: mdi:account-group
   front_doorbell_pressed:
     name: Front Doorbell Pressed
     icon: mdi:doorbell
@@ -20,14 +23,14 @@ group:
   vacation_lights:
     name: Vacation Lights
     entities:
-    - light.eve_dimmer_switch_20ecq4101
+    - light.living_room_u_lights
     - light.office_ms01_light
-    - light.kajplats_e26_cws_globe_1100lm
+    - light.office_lamp
     - light.gaming_room_ms01_light
   vacation_living_room_light:
     name: Vacation Living Room Light
     entities:
-    - light.eve_dimmer_switch_20ecq4101
+    - light.living_room_u_lights
   vacation_office_light:
     name: Vacation Office Light
     entities:
@@ -35,7 +38,7 @@ group:
   vacation_office_lamp:
     name: Vacation Office Lamp
     entities:
-    - light.kajplats_e26_cws_globe_1100lm
+    - light.office_lamp
   vacation_gaming_light:
     name: Vacation Gaming Light
     entities:

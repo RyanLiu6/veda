@@ -28,11 +28,11 @@ Assistant and can commit/push the current branch. Copy cards into
 ```
 cards/
   README.md                        card inventory and resource wiring
+  homekit-room/                    HomeKit room/board and companion cards
+  non-thread-devices/              floor/type-grouped non-Thread device grid
   outlined/                        outlined energy and weather cards
-  thread-mesh/                     interactive Thread mesh card
-  non-thread-devices/              auto-discovered non-Thread device grid
   origami-vacuum/                  Dreame vacuum dashboard card
-  button-card/                     moon and sunlight templates
+  thread-mesh/                     interactive Thread mesh card
 dashboards/
   README.md                        dashboard/view map
   home.yaml, security.yaml, energy.yaml, system-monitoring.yaml, vacuum.yaml
@@ -93,13 +93,13 @@ The sync covers dashboards/resources, whitelisted card JS, automations,
 templates, MQTT/scripts helpers, `scripts/*.py`, and
 `configuration/helpers.yaml`. Static reference files (`configuration/snippets.yaml`,
 `configuration/secrets.example.yaml`, `configuration/tapo_cameras.example.json`,
-button-card templates, README/CREDITS) are intentionally maintained manually.
+README/CREDITS) are intentionally maintained manually.
 
 ## Dashboard map
 
 | Dashboard file | HA dashboard | Views |
 |---|---|---|
-| `dashboards/home.yaml` | Home | `overview`, `rooms`, `home-3d`, `climate`, `vacation`, plus room subviews |
+| `dashboards/home.yaml` | Home | `overview`, `rooms`, `home-3d`, `climate`, `modes`, plus 14 room subviews |
 | `dashboards/security.yaml` | Security | `map`, `camera`, `alarm` |
 | `dashboards/energy.yaml` | Energy | `energy`, `batteries` |
 | `dashboards/system-monitoring.yaml` | System (`system-monitoring`) | `mesh`, `non-thread-devices`, `havm` |
@@ -132,7 +132,8 @@ dependencies.
 7. Replace sanitized placeholders after importing:
    - `notify.mobile_app_phone_1`, `_phone_2`, `_phone_3` → your mobile app notify
      services.
-   - `event.master_bedroom_button_button_2` → your button event entity.
+   - `event.master_bedroom_button_1/2` and `event.office_button_1/2` → your
+     button event entities.
    - Low-battery digest excludes battery sensors whose `entity_id` contains
      `phone`; adjust the filter if your phone entities are named differently.
    - Tesla approach/garage templates default to `zone.home`; replace with your
@@ -158,7 +159,7 @@ person tiles.
 Sanitized substitutions in the committed copies:
 
 - Personal mobile-app notification targets → `notify.mobile_app_phone_1/2/3`.
-- A personal button entity/name → generic bedroom button automation.
+- Personal button entities and names → generic bedroom/office button automations.
 - Person and device-tracker dashboard entries → removed while preserving view
   layout; Security map view is retained with Tesla-only entities.
 - Home/driveway coordinates in templates → `zone.home` lookup.

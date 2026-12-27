@@ -8,21 +8,17 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
-      heading: Energy
-      heading_style: title
-      icon: mdi:flash
     - type: custom:outlined-energy-card
       title: Energy
       mode: chart
       energy_entities:
-      - entity: sensor.grillplats_plug_energy
+      - entity: sensor.master_bedroom_plug_energy
         name: MB Plug
-      - entity: sensor.grillplats_plug_energy_2
+      - entity: sensor.living_room_u_hallway_plug_energy
         name: Hallway Plug
-      - entity: sensor.grillplats_plug_energy_3
+      - entity: sensor.office_mini_fridge_plug_energy
         name: Mini Fridge
-      - entity: sensor.grillplats_plug_energy_4
+      - entity: sensor.garage_mini_freezer_plug_energy
         name: Mini Freezer
       - entity: sensor.office_mysa_v3_thermostat_energy
         name: Office Heat
@@ -30,7 +26,7 @@ views:
         name: Gaming Heat
       - entity: sensor.master_bedroom_master_bedroom_mysa_bb_v3_energy
         name: MB Heat
-      - entity: sensor.master_bedroom_master_washroom_mysa_bb_v3_energy
+      - entity: sensor.master_washroom_mysa_bb_v3_energy
         name: MB Washroom Heat
       - entity: sensor.office_office_mwhma06c2as1_air_conditioner_total_energy_consumption
         name: Office AC
@@ -48,13 +44,13 @@ views:
       title: Weekly usage share
       mode: weekly
       energy_entities:
-      - entity: sensor.grillplats_plug_energy
+      - entity: sensor.master_bedroom_plug_energy
         name: MB Plug
-      - entity: sensor.grillplats_plug_energy_2
+      - entity: sensor.living_room_u_hallway_plug_energy
         name: Hallway Plug
-      - entity: sensor.grillplats_plug_energy_3
+      - entity: sensor.office_mini_fridge_plug_energy
         name: Mini Fridge
-      - entity: sensor.grillplats_plug_energy_4
+      - entity: sensor.garage_mini_freezer_plug_energy
         name: Mini Freezer
       - entity: sensor.office_mysa_v3_thermostat_energy
         name: Office Heat
@@ -62,7 +58,7 @@ views:
         name: Gaming Heat
       - entity: sensor.master_bedroom_master_bedroom_mysa_bb_v3_energy
         name: MB Heat
-      - entity: sensor.master_bedroom_master_washroom_mysa_bb_v3_energy
+      - entity: sensor.master_washroom_mysa_bb_v3_energy
         name: MB Washroom Heat
       - entity: sensor.office_office_mwhma06c2as1_air_conditioner_total_energy_consumption
         name: Office AC
@@ -82,53 +78,81 @@ views:
   sections:
   - type: grid
     cards:
-    - type: heading
-      heading: Batteries
-      heading_style: title
-      icon: mdi:battery-80
-    - type: custom:auto-entities
-      show_empty: false
-      card:
-        type: grid
-        columns: 2
-        square: false
-      card_param: cards
-      filter:
+    - type: custom:homekit-board-card
+      sections:
+      - title: Batteries · Upper
+        icon: mdi:home-floor-2
+        layout: metric-grid
         include:
         - domain: sensor
           attributes:
             device_class: battery
+          floor_id: upstairs
           options:
-            type: tile
+            kind: metric
+            metric: battery
+            thresholds:
+            - below: 25
+              tone: bad
+            - below: 50
+              tone: orange
+            - below: 75
+              tone: yellow
         exclude:
         - entity_id: '*pixel*'
         - entity_id: '*iphone*'
         - entity_id: '*phone*'
-      sort:
-        method: state
-        numeric: true
+        sort: state
+      - title: Batteries · Ground
+        icon: mdi:home-floor-1
+        layout: metric-grid
+        include:
+        - domain: sensor
+          attributes:
+            device_class: battery
+          floor_id: downstairs
+          options:
+            kind: metric
+            metric: battery
+            thresholds:
+            - below: 25
+              tone: bad
+            - below: 50
+              tone: orange
+            - below: 75
+              tone: yellow
+        exclude:
+        - entity_id: '*pixel*'
+        - entity_id: '*iphone*'
+        - entity_id: '*phone*'
+        sort: state
       grid_options:
-        columns: 12
+        columns: 24
+    column_span: 2
   - type: grid
     cards:
-    - type: heading
-      heading: Smart Plugs
-      heading_style: title
-      icon: mdi:power-plug
-    - type: custom:auto-entities
-      show_empty: true
-      card:
-        type: grid
-        columns: 2
-        square: false
-      card_param: cards
-      filter:
+    - type: custom:homekit-board-card
+      sections:
+      - title: Smart Plugs · Upper
+        icon: mdi:home-floor-2
+        layout: tile-grid
         include:
         - domain: switch
           entity_id: '*plug*'
+          floor_id: upstairs
           options:
-            type: tile
-      sort:
-        method: friendly_name
+            kind: outlet
+        sort: true
+      - title: Smart Plugs · Ground
+        icon: mdi:home-floor-1
+        layout: tile-grid
+        include:
+        - domain: switch
+          entity_id: '*plug*'
+          floor_id: downstairs
+          options:
+            kind: outlet
+        sort: true
       grid_options:
         columns: 12
+    column_span: 1

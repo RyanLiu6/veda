@@ -6,17 +6,33 @@ reference layouts. `resources.yaml` lists the resource URLs the layouts expect.
 
 | File | Dashboard title / URL | Views |
 |---|---|---|
-| `home.yaml` | Home `/dashboard-home` | `overview`, `rooms`, `home-3d`, `climate`, `vacation`, and room subviews (`room-living-u`, `room-office`, `room-master-bedroom`, `room-gaming-room`, `room-living-g`, `room-entrance`, `room-guest-washroom`, `room-garage`, `room-guest-bedroom-g`) |
-| `security.yaml` | Security `/dashboard-security` | `map` (Map + Tesla), `camera` (Cameras), `alarm` (Alarm, locks, sensors) |
-| `energy.yaml` | Energy `/dashboard-energy` | `energy`, `batteries` (batteries + smart plugs) |
-| `system-monitoring.yaml` | System `/system-monitoring` | `mesh` (Thread Mesh), `non-thread-devices`, `havm` (HAVM System Monitoring) |
+| `home.yaml` | Home `/dashboard-home` | `overview`, `rooms`, `home-3d`, `climate`, `modes`, and room subviews (`room-living-u`, `room-office`, `room-master-bedroom`, `room-gaming-room`, `room-living-g`, `room-entrance`, `room-guest-washroom`, `room-garage`, `room-guest-bedroom-g`, `room-master-washroom`, `room-kitchen`, `room-guest-washroom-l`, `room-hobby-room`, `room-guest-bedroom-u`) |
+| `security.yaml` | Security `/dashboard-security` | `map` (Map + Tesla), `camera` (Cameras), `alarm` (Alarm, floor-grouped leak/contact sensors, locks, automations) |
+| `energy.yaml` | Energy `/dashboard-energy` | `energy` (usage history), `batteries` (floor-grouped batteries + smart plugs) |
+| `system-monitoring.yaml` | System `/system-monitoring` | `mesh` (Thread Mesh), `non-thread-devices` (floor/type/protocol groups), `havm` (HAVM System Monitoring) |
 | `vacuum.yaml` | Vacuum `/vacuum` | `first-floor`, `second-floor` (Er Qiao) |
 
 ## Layout and responsive notes
 
-- Section/grid layouts are tuned for 14" laptop, 27" monitor, and 6–7" phones.
-- The Room cards use `picture` area cards and conditional screen media queries
-  (2 columns on desktop, 1 column on mobile).
+- Views use the HomeKit-inspired card family (`homekit-room`,
+  `homekit-board`, rooms, cameras, alarm, markdown, and history cards) and
+  Catppuccin Mocha design tokens. Grids are tuned for 14" laptops, 27"
+  monitors, and 6–7" phones.
+- Room pages use `custom:homekit-room-card`, which discovers entities by area
+  automatically. The same card is embedded in the Homeslice 3D room popups;
+  the room index uses `custom:homekit-rooms-card`.
+- Floor-grouped dashboard sections follow the room order on the Rooms tab:
+  `Upper` then `Ground`. The Home Overview splits lights and security into
+  floor sections; Batteries & Plugs splits batteries and smart plugs by floor;
+  Security Alarm splits water-leak and contact sensors by floor; Climate & Air
+  splits both `MYSA` and `A/C` into floor sections. A `floor_id` filter in a
+  `homekit-board-card` section drives the filter-based groups.
+- `non-thread-devices` orders floors as on the Rooms tab (`Upper`, then
+  `Ground`), then groups by device type, and sorts Matter over Wi-Fi before
+  Wi-Fi within each type.
+- Origami Weather supplies the animated weather card on Overview and Climate &
+  Air; Origami Vacuum supplies the vacuum scene cards; Outlined Weather and
+  Outlined Energy provide the AQI and energy charts.
 - The Security Map view uses conditional desktop/mobile map cards with
   `auto_fit` and aspect ratios; person tiles and personal `device_tracker`
   entities are stripped by the Veda sanitizer while preserving the Tesla map

@@ -62,12 +62,12 @@ function fmtNum(v, unit) {
 function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 function pctColor(aqi) {
   if (aqi == null) return "var(--secondary-text-color)";
-  if (aqi <= 50) return "#78a76b";
-  if (aqi <= 100) return "#e0bc59";
-  if (aqi <= 150) return "#e69555";
-  if (aqi <= 200) return "#d66b65";
-  if (aqi <= 300) return "#a58abc";
-  return "#9d4c62";
+  if (aqi <= 50) return "var(--success-color, #34c759)";
+  if (aqi <= 100) return "#ffd60a";
+  if (aqi <= 150) return "var(--warning-color, #ff9f0a)";
+  if (aqi <= 200) return "var(--error-color, #ff453a)";
+  if (aqi <= 300) return "#bf5af2";
+  return "#d70015";
 }
 function aqiLabel(aqi) {
   if (aqi == null) return "Unavailable";
@@ -80,11 +80,11 @@ function aqiLabel(aqi) {
 }
 function co2Color(v) {
   if (v == null || !isFinite(v)) return "var(--secondary-text-color)";
-  if (v < 600) return "#78a76b";
-  if (v < 800) return "#e0bc59";
-  if (v < 1000) return "#e69555";
-  if (v < 1500) return "#d66b65";
-  return "#9d4c62";
+  if (v < 600) return "var(--success-color, #34c759)";
+  if (v < 800) return "#ffd60a";
+  if (v < 1000) return "var(--warning-color, #ff9f0a)";
+  if (v < 1500) return "var(--error-color, #ff453a)";
+  return "#bf5af2";
 }
 function pm25ToAqi(pm) {
   const c = Number(pm);
@@ -125,8 +125,8 @@ class OutlinedWeatherCard extends HTMLElement {
         {
           name: "Office · Alpstuga",
           aqi_entity: "sensor.office_air_quality_index",
-          pm25_entity: "sensor.alpstuga_air_quality_monitor_pm2_5",
-          co2_entity: "sensor.alpstuga_air_quality_monitor_carbon_dioxide",
+          pm25_entity: "sensor.office_air_quality_monitor_pm2_5",
+          co2_entity: "sensor.office_air_quality_monitor_carbon_dioxide",
         },
         {
           name: "Master Bedroom · Alpstuga",
@@ -167,68 +167,165 @@ class OutlinedWeatherCard extends HTMLElement {
   _build() {
     const style = document.createElement("style");
     style.textContent = `
-      :host { display: block; }
+      :host {
+        display: block;
+        --ow-surface: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+        --ow-line: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
+      }
       ha-card {
         background: var(--ha-card-background, var(--card-background-color));
-        border-radius: var(--ha-card-border-radius, 1rem);
-        border: 1px solid var(--divider-color, rgba(127,127,127,.25));
-        box-shadow: none;
+        border: 0;
+        border-radius: var(--ha-card-border-radius, 22px);
+        box-shadow: var(--ha-card-box-shadow, none);
         color: var(--primary-text-color);
-        font-family: inherit;
+        font-family: var(--ha-font-family-body, inherit);
         overflow: hidden;
       }
-      .ow { padding: 14px 16px 12px; }
-      .ow-head { display: flex; align-items: center; gap: 12px; cursor: pointer; }
-      .ow-head:active { opacity: .8; }
-      .ow-cond-icon { --mdc-icon-size: 42px; color: var(--primary-color, #03a9f4); flex: none; }
+      .ow { padding: 18px 20px 16px; }
+      .ow-head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 2px;
+        border-radius: 18px;
+        cursor: pointer;
+        outline: none;
+        transition: transform 180ms ease, opacity 180ms ease;
+      }
+      .ow-head:active { transform: scale(.992); opacity: .86; }
+      .ow-head:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
+      .ow-cond-icon {
+        box-sizing: border-box;
+        width: 58px;
+        height: 58px;
+        padding: 12px;
+        border-radius: 18px;
+        background: color-mix(in srgb, var(--primary-color) 13%, transparent);
+        --mdc-icon-size: 34px;
+        color: var(--primary-color);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
       .ow-now { flex: 1; min-width: 0; }
-      .ow-temp { font-size: 34px; font-weight: 650; line-height: 1.05; letter-spacing: -.5px; }
-      .ow-desc { font-size: 13px; color: var(--secondary-text-color); margin-top: 2px; }
-      .ow-meta { font-size: 12px; color: var(--secondary-text-color); margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
-      .ow-meta span { white-space: nowrap; }
-      .ow-forecast { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(56px, 1fr); gap: 6px; margin-top: 12px; overflow-x: auto; padding-bottom: 2px; }
-      .ow-day { text-align: center; padding: 8px 2px; border: 1px solid var(--divider-color, rgba(127,127,127,.25)); border-radius: 12px; min-width: 0; }
-      .ow-day-name { font-size: 11px; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .4px; }
-      .ow-day-icon { --mdc-icon-size: 26px; color: var(--primary-color, #03a9f4); margin: 2px 0; }
-      .ow-day-temp { font-size: 12px; font-weight: 600; }
-      .ow-day-low { font-size: 11px; color: var(--secondary-text-color); }
-      .ow-divider { height: 1px; background: var(--divider-color, rgba(127,127,127,.25)); margin: 12px 0; }
+      .ow-temp { font-size: 46px; font-weight: 600; line-height: 1; letter-spacing: -1.4px; font-variant-numeric: tabular-nums; }
+      .ow-desc { font-size: 15px; font-weight: 500; color: var(--primary-text-color); margin-top: 4px; }
+      .ow-meta { font-size: 12px; color: var(--secondary-text-color); margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+      .ow-meta span { white-space: nowrap; border-radius: 999px; background: var(--ow-surface); padding: 3px 9px; }
+      .ow-forecast {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(62px, 1fr);
+        gap: 8px;
+        margin-top: 16px;
+        overflow-x: auto;
+        padding: 1px 1px 4px;
+        scrollbar-width: none;
+        scroll-snap-type: x proximity;
+      }
+      .ow-forecast::-webkit-scrollbar { display: none; }
+      .ow-day {
+        text-align: center;
+        padding: 10px 4px 9px;
+        border: 0;
+        border-radius: 18px;
+        background: var(--ow-surface);
+        min-width: 0;
+        scroll-snap-align: start;
+      }
+      .ow-day-name { font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
+      .ow-day-icon { --mdc-icon-size: 26px; color: var(--primary-color); margin: 4px 0; }
+      .ow-day-temp { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .ow-day-low { font-size: 12px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+      .ow-divider { height: 1px; background: var(--ow-line); margin: 16px 0; }
 
       /* air quality panels */
-      .ow-aq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-      .ow-aq { border: 1px solid var(--divider-color, rgba(127,127,127,.25)); border-radius: 12px; padding: 9px 11px 10px; min-width: 0; position: relative; }
-      .ow-aq-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-      .ow-aq-name { font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .ow-aq-status { font-size: 10.5px; font-weight: 650; color: var(--aq-color, var(--secondary-text-color)); white-space: nowrap; }
-      .ow-aq-top { display: flex; align-items: baseline; gap: 6px; margin: 5px 0 7px; }
-      .ow-aq-value { font-size: 30px; font-weight: 750; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-      .ow-aq-unit { font-size: 11px; color: var(--secondary-text-color); }
-      .ow-aq-bar { position: relative; height: 8px; border-radius: 99px; display: flex; overflow: visible; margin-bottom: 3px; }
+      .ow-aq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+      .ow-aq {
+        border: 0;
+        border-radius: 18px;
+        padding: 13px 15px 13px;
+        min-width: 0;
+        position: relative;
+        background: var(--ow-surface);
+      }
+      .ow-aq-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .ow-aq-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ow-aq-status {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--aq-color, var(--secondary-text-color));
+        white-space: nowrap;
+        border-radius: 999px;
+        padding: 3px 8px;
+        background: color-mix(in srgb, var(--aq-color, var(--secondary-text-color)) 13%, transparent);
+      }
+      .ow-aq-top { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 10px; }
+      .ow-aq-value { font-size: 36px; font-weight: 600; line-height: 1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+      .ow-aq-unit { font-size: 12px; color: var(--secondary-text-color); }
+      .ow-aq-bar { position: relative; height: 8px; border-radius: 99px; display: flex; overflow: visible; margin-bottom: 5px; }
       .ow-aq-seg { height: 100%; min-width: 0; }
       .ow-aq-seg:first-child { border-radius: 99px 0 0 99px; }
       .ow-aq-seg:nth-child(4) { border-radius: 0 99px 99px 0; }
-      .ow-aq-marker { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 11px; height: 11px; border-radius: 50%; background: var(--card-background-color, #fff); border: 2px solid var(--primary-text-color); box-sizing: content-box; }
-      .ow-aq-sub { font-size: 11px; color: var(--secondary-text-color); display: flex; gap: 8px; align-items: baseline; margin-top: 6px; }
-      .ow-aq-sub b { color: var(--primary-text-color); font-weight: 650; }
-      .ow-aq-co2 { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.18)); }
+      .ow-aq-marker {
+        position: absolute;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--ha-card-background, #fff);
+        border: 2.5px solid var(--primary-text-color);
+        box-sizing: content-box;
+      }
+      .ow-aq-sub { font-size: 12px; color: var(--secondary-text-color); display: flex; gap: 8px; align-items: baseline; margin-top: 7px; }
+      .ow-aq-sub b { color: var(--primary-text-color); font-weight: 600; font-variant-numeric: tabular-nums; }
+      .ow-aq-co2 { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--ow-line); }
 
       /* CO2 sparkline */
       .ow-spark-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
-      .ow-spark-label { font-size: 10px; text-transform: uppercase; letter-spacing: .4px; color: var(--secondary-text-color); }
-      .ow-spark-val { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
-      .ow-spark-unit { font-size: 10px; color: var(--secondary-text-color); }
-      .ow-spark svg { width: 100%; height: 34px; display: block; overflow: visible; }
+      .ow-spark-label { font-size: 11px; font-weight: 600; color: var(--secondary-text-color); }
+      .ow-spark-val { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .ow-spark-unit { font-size: 11px; color: var(--secondary-text-color); }
+      .ow-spark svg { width: 100%; height: 36px; display: block; overflow: visible; }
 
       /* chips */
-      .ow-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-      .ow-chip { border: 1px solid var(--divider-color, rgba(127,127,127,.25)); border-radius: 12px; padding: 9px 10px; display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-      .ow-chip ha-icon { --mdc-icon-size: 20px; color: var(--secondary-text-color); flex-shrink: 0; margin-top: 1px; }
-      .ow-chip-body { min-width: 0; }
-      .ow-chip-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--secondary-text-color); }
-      .ow-chip-value { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .ow-chip-sub { font-size: 11px; color: var(--secondary-text-color); }
-      .ow-empty { padding: 18px; color: var(--secondary-text-color); font-size: 13px; text-align: center; }
-      @media (max-width: 420px) { .ow-grid { grid-template-columns: minmax(0, 1fr); } }
+      .ow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+      .ow-chip {
+        border: 0;
+        border-radius: 18px;
+        padding: 12px;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        min-width: 0;
+        background: var(--ow-surface);
+      }
+      .ow-chip ha-icon {
+        box-sizing: border-box;
+        width: 34px;
+        height: 34px;
+        padding: 7px;
+        border-radius: 11px;
+        background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+        --mdc-icon-size: 20px;
+        color: var(--primary-color);
+        flex-shrink: 0;
+      }
+      .ow-chip-body { min-width: 0; padding-top: 1px; }
+      .ow-chip-label { font-size: 11px; font-weight: 600; color: var(--secondary-text-color); }
+      .ow-chip-value { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+      .ow-chip-sub { font-size: 11px; color: var(--secondary-text-color); margin-top: 2px; }
+      .ow-empty { padding: 20px; color: var(--secondary-text-color); font-size: 13px; text-align: center; }
+      @media (max-width: 520px) {
+        .ow { padding: 16px; }
+        .ow-temp { font-size: 40px; }
+        .ow-aq-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ow-head { transition: none; }
+      }
     `;
     this.shadowRoot.appendChild(style);
     this._card = document.createElement("ha-card");
@@ -360,7 +457,7 @@ class OutlinedWeatherCard extends HTMLElement {
 
   _airHtml(hass) {
     const AQI_SEGMENTS = [50, 50, 50, 50, 100, 200];
-    const AQI_COLORS = ["#78a76b", "#e0bc59", "#e69555", "#d66b65", "#a58abc", "#9d4c62"];
+    const AQI_COLORS = ["var(--success-color, #34c759)", "#ffd60a", "var(--warning-color, #ff9f0a)", "var(--error-color, #ff453a)", "#bf5af2", "#d70015"];
     const panels = (this._config.stations || []).map((st) => {
       const aqiSt = st.aqi_entity ? hass.states[st.aqi_entity] : null;
       let aqi = aqiSt ? Number(aqiSt.state) : NaN;

@@ -31,85 +31,67 @@ views:
   sections:
   - type: grid
     cards:
-    - type: heading
-      heading: HAVM System Monitor
-      heading_style: title
-      icon: mdi:server
-    - type: conditional
-      conditions:
-      - condition: screen
-        media_query: '(min-width: 768px)'
-      card:
-        type: grid
-        columns: 4
-        square: false
-        cards:
-        - type: tile
-          entity: sensor.system_monitor_processor_use
+    - type: custom:homekit-board-card
+      sections:
+      - title: HAVM System Monitor
+        icon: mdi:server
+        layout: metric-grid
+        entities:
+        - entity: sensor.system_monitor_processor_use
+          kind: metric
+          metric: percent
           name: CPU Use
           icon: mdi:cpu-64-bit
-          color: blue
-        - type: tile
-          entity: sensor.system_monitor_memory_usage
+          thresholds:
+          - min: 90
+            tone: bad
+          - min: 75
+            tone: warn
+        - entity: sensor.system_monitor_memory_usage
+          kind: metric
+          metric: percent
           name: Memory Use
           icon: mdi:memory
-          color: purple
-        - type: tile
-          entity: sensor.system_monitor_disk_usage
+          thresholds:
+          - min: 90
+            tone: bad
+          - min: 80
+            tone: warn
+        - entity: sensor.system_monitor_disk_usage
+          kind: metric
+          metric: percent
           name: Disk Use
           icon: mdi:harddisk
-          color: teal
-        - type: tile
-          entity: sensor.system_monitor_uptime
+          thresholds:
+          - min: 90
+            tone: bad
+          - min: 80
+            tone: warn
+        - entity: sensor.system_monitor_uptime
+          kind: metric
+          metric: duration
+          format: uptime
           name: Uptime
           icon: mdi:clock-outline
-          color: green
-        grid_options:
-          columns: 12
       grid_options:
         columns: 48
-    - type: conditional
-      conditions:
-      - condition: screen
-        media_query: '(max-width: 767px)'
-      card:
-        type: grid
-        columns: 2
-        square: false
-        cards:
-        - type: tile
-          entity: sensor.system_monitor_processor_use
-          name: CPU Use
-          icon: mdi:cpu-64-bit
-          color: blue
-        - type: tile
-          entity: sensor.system_monitor_memory_usage
-          name: Memory Use
-          icon: mdi:memory
-          color: purple
-        - type: tile
-          entity: sensor.system_monitor_disk_usage
-          name: Disk Use
-          icon: mdi:harddisk
-          color: teal
-        - type: tile
-          entity: sensor.system_monitor_uptime
-          name: Uptime
-          icon: mdi:clock-outline
-          color: green
-        grid_options:
-          columns: 12
-      grid_options:
-        columns: 48
-    - type: history-graph
-      hours_to_show: 24
+    - type: custom:homekit-history-card
+      title: Recent Usage
+      icon: mdi:chart-timeline-variant
+      hours: 24
+      min: 0
+      max: 100
+      unit: '%'
       entities:
       - entity: sensor.system_monitor_processor_use
         name: CPU
+        color: '#0a84ff'
       - entity: sensor.system_monitor_memory_usage
         name: Memory
+        color: '#ff9f0a'
       - entity: sensor.system_monitor_disk_usage
         name: Disk
+        color: '#ff453a'
       grid_options:
         columns: 48
     column_span: 4
