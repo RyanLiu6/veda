@@ -329,7 +329,10 @@ class OutlinedEnergyCard extends HTMLElement {
         const id = ent.entity || ent;
         const v = series[id].get(start) || 0;
         if (v > 1e-9) {
-          const nm = ent.name || (this._hass.states[id]?.attributes?.friendly_name) || id;
+          const nm =
+            ent.name ||
+            this._hass.states[id]?.attributes?.friendly_name ||
+            id;
           parts.push({ name: nm, value: v, color: colorFor(i) });
           total += v;
         }
@@ -366,7 +369,10 @@ class OutlinedEnergyCard extends HTMLElement {
       const id = ent.entity || ent;
       const v = weekTotals[id] || 0;
       const pct = weekAll > 0 ? (v / weekAll) * 100 : 0;
-      const name = ent.name || (this._hass.states[id]?.attributes?.friendly_name) || id;
+      const name =
+        ent.name ||
+        this._hass.states[id]?.attributes?.friendly_name ||
+        id;
       return `<div class="oe-week-row ${v <= 0 ? "zero" : ""}">
         <span class="oe-week-name" title="${name}">${name}</span>
         <span class="oe-week-track"><span class="oe-week-fill" style="width:${clamp(pct, 0, 100).toFixed(1)}%;background:${colorFor(i)}"></span></span>

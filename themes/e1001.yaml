@@ -1,0 +1,45 @@
+# High-contrast monochrome theme for the Seeed reTerminal E1001 e-paper
+# display. Set this theme on the HA user/session that renders /alarm/e1001
+# (or use it in the Puppet screenshot session) so the surrounding HA shell
+# matches the alarm-eink-card instead of the Glass Day/Night wallpaper.
+
+E1001 E-Ink:
+  primary-color: '#000000'
+  accent-color: '#000000'
+  primary-text-color: '#000000'
+  secondary-text-color: '#222222'
+  disabled-text-color: '#666666'
+  divider-color: '#000000'
+  primary-background-color: '#ffffff'
+  secondary-background-color: '#ffffff'
+  card-background-color: '#ffffff'
+  ha-card-background: '#ffffff'
+  ha-card-border-color: '#000000'
+  ha-card-border-width: '2px'
+  ha-card-border-radius: '0px'
+  ha-card-box-shadow: 'none'
+  ha-card-backdrop-filter: 'none'
+  lovelace-background: '#ffffff'
+  app-header-background-color: '#ffffff'
+  app-header-text-color: '#000000'
+  sidebar-background-color: '#ffffff'
+  sidebar-text-color: '#000000'
+  state-icon-color: '#000000'
+  state-icon-active-color: '#000000'
+  paper-item-icon-color: '#000000'
+  paper-item-icon-active-color: '#000000'
+  success-color: '#000000'
+  error-color: '#000000'
+  warning-color: '#000000'
+  info-color: '#000000'
+  amber-color: '#000000'
+  yellow-color: '#000000'
+  orange-color: '#000000'
+  purple-color: '#000000'
+  indigo-color: '#000000'
+  light-blue-color: '#000000'
+  teal-color: '#000000'
+  mdc-theme-primary: '#000000'
+  mdc-theme-secondary: '#000000'
+  modes:
+    light: {}

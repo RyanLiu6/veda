@@ -6,6 +6,21 @@ Runtime helper scripts copied to `/config/scripts/`.
 |---|---|---|
 | `alarmo_sensors.py` | Reads Alarmo's storage and emits enabled sensor entity IDs/types as JSON for the `command_line` sensor `sensor.alarmo_configured_sensors`. | `/config/.storage/alarmo.storage` (read-only). |
 | `sync_tapo_time.py` | ONVIF `SetSystemDateAndTime` sync for Tapo cameras; fixes clock drift while keeping the camera's local timezone/DST. | `/config/secrets.yaml`, `/config/scripts/tapo_cameras.json`, network cameras. |
+| `thread_mesh.py` | Reads the OpenThread border router topology and Matter Server cache, maps nodes to Matter identities, and adds registered HA Thread devices missing from the live topology as offline nodes for `sensor.thread_mesh_topology`. | `/config/.storage/core.*`, Matter Server WebSocket, OpenThread border router HTTP API. |
+| `display_labels.py` | Builds the short display-label map used by Veda cards: strips floor/area prefixes from device/entity names without changing real HA names. Cards opt in only in room-specific contexts. Writes `/config/www/community/shared/display_labels.json`; re-run after adding rooms or devices. | `/config/.storage/core.*_registry`; output under `/config/www/community/shared/`. |
+
+## Display labels
+
+Run inside the Home Assistant container after changing areas, floors, or device names:
+
+```bash
+ssh ha 'docker exec homeassistant python3 /config/scripts/display_labels.py'
+```
+
+The card-facing mapping lives at `/local/community/shared/display_labels.json`
+and is loaded by the shared `display-labels.js` module imported by the Veda
+cards. The script never edits Home Assistant registries or entity names. Use
+`--check` to verify the served JSON is up to date.
 
 ## Tapo camera inventory
 

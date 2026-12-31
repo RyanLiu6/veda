@@ -14,6 +14,44 @@
   const HISTORY_TAG = "homekit-history-card";
   const ASTRO_TAG = "homekit-astro-card";
 
+  const ROOM_ORDER = [
+    // Ground
+    "entrance",
+    "office",
+    "garage",
+    "hobby_room",
+    "guest_bedroom_g",
+    "guest_washroom_l",
+    "living_room_g",
+    // Upper
+    "living_room",
+    "kitchen_u",
+    "bedroom",
+    "master_washroom",
+    "guest_washroom",
+    "guest_bedroom_u",
+    "gaming_room",
+  ];
+  const ROOM_RANK = new Map(ROOM_ORDER.map((id, index) => [id, index]));
+  const roomRank = (area) => {
+    const rank = ROOM_RANK.get(area?.area_id ?? area?.id);
+    return rank === undefined ? Number.MAX_SAFE_INTEGER : rank;
+  };
+  const compareRoomOrder = (a, b) => {
+    const rankA = roomRank(a);
+    const rankB = roomRank(b);
+    if (rankA !== rankB) return rankA - rankB;
+    return String(a?.name || "").localeCompare(String(b?.name || ""));
+  };
+  const HISTORY_RANGES = [
+    { id: "15m", label: "15m", ms: 15 * 60 * 1000 },
+    { id: "30m", label: "30m", ms: 30 * 60 * 1000 },
+    { id: "1h", label: "1h", ms: 60 * 60 * 1000 },
+    { id: "1d", label: "1d", ms: 24 * 60 * 60 * 1000 },
+    { id: "1w", label: "1w", ms: 7 * 24 * 60 * 60 * 1000 },
+    { id: "1m", label: "1m", ms: 30 * 24 * 60 * 60 * 1000 },
+  ];
+
   const MOON_PHASES = [
     { key: "new_moon", label: "New moon", icon: "mdi:moon-new", description: "The Moon is mostly dark from Earth." },
     { key: "waxing_crescent", label: "Waxing crescent", icon: "mdi:moon-waxing-crescent", description: "The lit portion is growing." },
@@ -46,7 +84,7 @@
 
   const TOKENS = `
     :host {
-      --hk-bg: var(--ha-card-background, var(--card-background-color, #ffffff));
+      --hk-bg: var(--glass-base, var(--ha-card-background, var(--card-background-color, #ffffff)));
       --hk-text: var(--primary-text-color, #1c1c1e);
       --hk-muted: var(--secondary-text-color, #8e8e93);
       --hk-line: color-mix(in srgb, var(--hk-text) 10%, transparent);
@@ -82,10 +120,16 @@
     }
 
     ha-card {
-      background: var(--hk-bg);
-      border: 0;
+      background:
+        linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.11)), transparent 42%),
+        color-mix(in srgb, var(--hk-bg) 68%, transparent);
+      -webkit-backdrop-filter: blur(18px) saturate(1.35);
+      backdrop-filter: blur(18px) saturate(1.35);
+      border: 1px solid color-mix(in srgb, var(--hk-text) 14%, transparent);
       border-radius: var(--hk-radius);
-      box-shadow: var(--ha-card-box-shadow, none);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+        0 12px 30px -20px rgba(0, 0, 0, 0.55);
       color: var(--hk-text);
       font-family: var(--hk-font);
       overflow: hidden;
@@ -226,6 +270,117 @@
           font-weight: 500;
           color: var(--hk-muted);
         }
+        /* Apple Home / glass room tiles with live occupancy and temperature. */
+        .room-tile {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+          min-height: 150px;
+          padding: 16px;
+          border: 1px solid color-mix(in srgb, var(--hk-text) 14%, transparent);
+          background:
+            linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.11)), transparent 42%),
+            color-mix(in srgb, var(--hk-bg) 68%, transparent);
+          -webkit-backdrop-filter: blur(18px) saturate(1.35);
+          backdrop-filter: blur(18px) saturate(1.35);
+          box-shadow:
+            inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+            0 12px 30px -20px rgba(0, 0, 0, 0.55);
+          transition:
+            transform 170ms ease,
+            box-shadow 170ms ease,
+            border-color 170ms ease,
+            background 200ms ease;
+        }
+        .room-tile::after {
+          content: "";
+          position: absolute;
+          right: -42px;
+          bottom: -52px;
+          width: 150px;
+          height: 150px;
+          border-radius: 50%;
+          background: radial-gradient(
+            circle,
+            color-mix(in srgb, var(--tone) 24%, transparent) 0%,
+            transparent 70%
+          );
+          opacity: 0.55;
+          z-index: -1;
+          pointer-events: none;
+        }
+        .room-tile[data-active="true"] {
+          border-color: color-mix(in srgb, var(--tone) 54%, transparent);
+          background:
+            linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.13)), transparent 44%),
+            linear-gradient(
+              155deg,
+              color-mix(in srgb, var(--tone) 48%, transparent) 0%,
+              color-mix(in srgb, var(--tone) 24%, transparent) 58%,
+              color-mix(in srgb, var(--tone) 14%, transparent) 100%
+            ),
+            color-mix(in srgb, var(--hk-bg) 58%, transparent);
+          box-shadow:
+            inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+            0 12px 28px -17px color-mix(in srgb, var(--tone) 72%, transparent);
+        }
+        .room-tile[data-active="true"]::after { opacity: 0.9; }
+        .room-tile:hover {
+          transform: translateY(-1px);
+          border-color: color-mix(in srgb, var(--tone) 42%, var(--hk-text) 10%);
+          box-shadow:
+            inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+            0 8px 24px -16px rgba(0, 0, 0, 0.6);
+        }
+        .room-top {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .room-icon {
+          width: 46px;
+          height: 46px;
+          padding: 10px;
+          border-radius: 14px;
+          background: color-mix(in srgb, var(--tone) 17%, transparent);
+          box-shadow: inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18));
+          --mdc-icon-size: 25px;
+        }
+        .room-tile[data-active="true"] .room-icon {
+          background: color-mix(in srgb, var(--tone) 32%, transparent);
+          color: color-mix(in srgb, var(--tone) 84%, #fff);
+        }
+        .room-temp {
+          padding: 4px 8px;
+          border-radius: 999px;
+          background: color-mix(in srgb, var(--hk-text) 7%, transparent);
+          color: var(--hk-muted);
+          font-size: 11.5px;
+          font-weight: 600;
+          line-height: 1.1;
+          white-space: nowrap;
+          font-variant-numeric: tabular-nums;
+        }
+        .room-tile[data-active="true"] .room-temp {
+          color: color-mix(in srgb, var(--tone) 76%, var(--hk-text));
+          background: color-mix(in srgb, var(--tone) 13%, transparent);
+        }
+        .room-tile[data-active="true"] .room-name ha-icon {
+          color: color-mix(in srgb, var(--tone) 78%, var(--hk-text));
+          opacity: 0.9;
+        }
+        .room-tile[data-active="true"] .room-sub {
+          color: color-mix(in srgb, var(--tone) 72%, var(--hk-text));
+        }
+        @container (max-width: 420px) {
+          .grid { gap: 10px; }
+          .room-tile { min-height: 122px; padding: 12px; border-radius: 18px; }
+          .room-icon { width: 38px; height: 38px; padding: 8px; border-radius: 11px; --mdc-icon-size: 21px; }
+          .room-name { font-size: 14px; }
+          .room-temp { padding: 3px 7px; font-size: 10.5px; }
+          .room-sub { font-size: 11px; }
+        }
         @media (prefers-reduced-motion: reduce) {
           .room-tile { transition: none; }
         }
@@ -253,13 +408,97 @@
       this._render();
     }
 
+    _areaSummaries(hass) {
+      const summaries = new Map();
+      if (!hass) return summaries;
+      const entities = hass.entities || {};
+      const devices = hass.devices || {};
+      const states = hass.states || {};
+      const relevant = new Set([
+        "light",
+        "switch",
+        "fan",
+        "media_player",
+        "input_boolean",
+        "climate",
+        "cover",
+        "lock",
+        "sensor",
+        "binary_sensor",
+      ]);
+      const ensure = (areaId) => {
+        if (!summaries.has(areaId)) {
+          summaries.set(areaId, { active: 0, lights: 0, temp: null, hasEntities: false });
+        }
+        return summaries.get(areaId);
+      };
+      for (const [entityId, entity] of Object.entries(entities)) {
+        const domain = entityId.split(".")[0];
+        if (!relevant.has(domain)) continue;
+        const device = entity?.device_id ? devices[entity.device_id] : null;
+        const areaId = entity?.area_id || device?.area_id;
+        if (!areaId) continue;
+        const state = states[entityId];
+        if (!state) continue;
+        const raw = String(state.state ?? "").toLowerCase();
+        if (!raw || raw === "unavailable" || raw === "unknown") continue;
+        const summary = ensure(areaId);
+        summary.hasEntities = true;
+        if (domain === "sensor") {
+          const attrs = state.attributes || {};
+          const unit = attrs.unit_of_measurement;
+          if (
+            summary.temp == null &&
+            (attrs.device_class === "temperature" || unit === "°C" || unit === "°F")
+          ) {
+            const value = Number(raw);
+            if (Number.isFinite(value)) {
+              const rounded = Math.round(value * 10) / 10;
+              summary.temp = `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}${unit || "°"}`;
+            }
+          }
+          continue;
+        }
+        if (domain === "binary_sensor") {
+          const deviceClass = state.attributes?.device_class;
+          if (raw === "on" && ["door", "window", "moisture", "occupancy"].includes(deviceClass)) {
+            summary.active += 1;
+          }
+          continue;
+        }
+        if (domain === "lock") {
+          if (raw === "unlocked") summary.active += 1;
+          continue;
+        }
+        if (domain === "cover") {
+          if (["open", "opening"].includes(raw)) summary.active += 1;
+          continue;
+        }
+        if (domain === "climate") {
+          if (raw !== "off") summary.active += 1;
+          continue;
+        }
+        if (domain === "media_player") {
+          if (["playing", "on"].includes(raw)) summary.active += 1;
+          continue;
+        }
+        if (raw === "on") {
+          summary.active += 1;
+          if (domain === "light") summary.lights += 1;
+        }
+      }
+      return summaries;
+    }
+
     _makeSignature() {
       const h = this._hass;
       if (!h) return "";
+      const summaries = [...this._areaSummaries(h).entries()].map(([id, s]) => [id, s]);
       return JSON.stringify({
         areas: Object.values(h.areas || {}).map((a) => [a.area_id, a.name, a.floor_id, a.icon]),
         floors: Object.values(h.floors || {}).map((f) => [f.floor_id, f.name, f.level, f.icon]),
         paths: this._config.paths,
+        summaries,
       });
     }
 
@@ -273,8 +512,21 @@
       if (!this._hass) return;
       this._signature = this._makeSignature();
       const areas = Object.values(this._hass.areas || {});
-      const floors = Object.values(this._hass.floors || {}).sort((a, b) => (b.level ?? 0) - (a.level ?? 0));
+      const floorOrder = (floor) => {
+        const id = String(floor?.floor_id || "").toLowerCase();
+        const name = String(floor?.name || "").toLowerCase();
+        if (id === "downstairs" || name === "ground" || name.startsWith("ground ")) return -2;
+        if (id === "upstairs" || name === "upper" || name.startsWith("upper ")) return -1;
+        const level = Number(floor?.level);
+        return Number.isFinite(level) ? level : Number.MAX_SAFE_INTEGER;
+      };
+      const floors = Object.values(this._hass.floors || {}).sort((a, b) => {
+        const diff = floorOrder(a) - floorOrder(b);
+        if (diff) return diff;
+        return String(a?.name || "").localeCompare(String(b?.name || ""));
+      });
       const palette = ["--hk-blue", "--hk-amber", "--hk-green", "--hk-indigo", "--hk-purple", "--hk-orange", "--hk-cyan", "--hk-teal"];
+      const summaries = this._areaSummaries(this._hass);
       const configuredFloors = this._config.floors;
       const floorList = Array.isArray(configuredFloors) && configuredFloors.length
         ? configuredFloors.map((f) => ({
@@ -295,13 +547,28 @@
       for (const floor of floorList) {
         const floorAreas = areas
           .filter((area) => (Array.isArray(floor.areas) ? floor.areas.includes(area.area_id) : area.floor_id === floor.id))
-          .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+          .sort(compareRoomOrder);
         if (!floorAreas.length) continue;
         const tiles = floorAreas.map((area) => {
           const tone = palette[colorIndex++ % palette.length];
-          return `<a class="room-tile" href="${escapeHtml(this._pathFor(area))}" style="--tone: var(${tone})" aria-label="Open ${escapeHtml(area.name || area.area_id)}">
-            <span class="room-icon"><ha-icon icon="${escapeHtml(area.icon || "mdi:home-outline")}"></ha-icon></span>
-            <span class="room-name"><span>${escapeHtml(area.name || area.area_id)}</span><ha-icon icon="mdi:chevron-right"></ha-icon></span>
+          const summary = summaries.get(area.area_id) || { active: 0, lights: 0, temp: null, hasEntities: false };
+          const active = summary.active > 0;
+          const status = summary.lights > 0
+            ? `${summary.lights} light${summary.lights === 1 ? "" : "s"} on`
+            : summary.active > 0
+              ? `${summary.active} active`
+              : summary.hasEntities
+                ? "All off"
+                : "No devices";
+          return `<a class="room-tile" data-active="${active ? "true" : "false"}" href="${escapeHtml(this._pathFor(area))}" style="--tone: var(${tone})" aria-label="Open ${escapeHtml(area.name || area.area_id)} — ${escapeHtml(status)}">
+            <span class="room-top">
+              <span class="room-icon"><ha-icon icon="${escapeHtml(area.icon || "mdi:home-outline")}"></ha-icon></span>
+              ${summary.temp ? `<span class="room-temp">${escapeHtml(summary.temp)}</span>` : ""}
+            </span>
+            <span class="room-meta">
+              <span class="room-name"><span>${escapeHtml(area.name || area.area_id)}</span><ha-icon icon="mdi:chevron-right"></ha-icon></span>
+              <span class="room-sub">${escapeHtml(status)}</span>
+            </span>
           </a>`;
         }).join("");
         sections.push(`<section class="floor" aria-label="${escapeHtml(floor.name)}">
@@ -1355,12 +1622,13 @@
   /* History chart                                                       */
   /* ------------------------------------------------------------------ */
 
-  class HomekitHistoryCard extends HTMLElement {
-    constructor() {
-      super();
-      this.attachShadow({ mode: "open" });
-      this._config = { entities: [], hours: 24 };
-      this._hass = null;
+    class HomekitHistoryCard extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" });
+        this._config = { entities: [], default_range: "1d" };
+        this._range = "1d";
+        this._hass = null;
       this._built = false;
       this._loading = false;
       this._error = "";
@@ -1373,7 +1641,37 @@
       this._style.textContent = `${TOKENS}
         :host { display: block; }
         .wrap { padding: 18px 20px 16px; }
-        .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .ranges { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
+        .range-chip {
+          appearance: none;
+          border: 1px solid var(--hk-line);
+          background: var(--hk-surface);
+          color: var(--hk-text);
+          min-height: 30px;
+          padding: 5px 10px;
+          border-radius: 999px;
+          font: inherit;
+          font-size: 11.5px;
+          font-weight: 560;
+          cursor: pointer;
+          transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+        }
+        .range-chip:hover { background: var(--hk-surface-strong); }
+        .range-chip[aria-pressed="true"] {
+          color: var(--hk-blue);
+          border-color: color-mix(in srgb, var(--hk-blue) 48%, transparent);
+          background: color-mix(in srgb, var(--hk-blue) 14%, transparent);
+        }
+        ha-card.frameless {
+          background: transparent;
+          border: 0;
+          border-radius: 0;
+          box-shadow: none;
+          -webkit-backdrop-filter: none;
+          backdrop-filter: none;
+          overflow: visible;
+        }
         .head-icon {
           box-sizing: border-box;
           width: 34px;
@@ -1472,6 +1770,7 @@
           .wrap { padding: 16px; }
           .title { font-size: 17px; }
           .sub { font-size: 11px; }
+          .range-chip { font-size: 11px; padding-inline: 8px; }
           .legend button { font-size: 11px; padding-inline: 8px; }
           .tooltip { min-width: 108px; font-size: 11px; }
         }
@@ -1487,6 +1786,21 @@
         else this._visible.add(entity);
         this._renderChart();
       };
+      this._onRange = (event) => {
+        const button = event.target.closest?.("button[data-range]");
+        if (!button) return;
+        const range = button.dataset.range;
+        if (!range || range === this._range) return;
+        this._range = range;
+        this._series = [];
+        this._times = null;
+        this._loaded = false;
+        this._error = "";
+        this._loading = false;
+        this._token++;
+        this._renderShell();
+        this._load();
+      };
       this._onMove = (event) => this._showPointer(event);
       this._onLeave = () => this._hidePointer();
     }
@@ -1497,7 +1811,7 @@
       }
       const colors = ["#0a84ff", "#ff9f0a", "#ff453a", "#34c759", "#bf5af2", "#64d2ff", "#ffd60a"];
       this._config = {
-        hours: 24,
+        default_range: "1d",
         title: "Recent history",
         ...config,
         entities: config.entities.map((entry, index) => {
@@ -1511,8 +1825,14 @@
       };
       this._series = [];
       this._visible = new Set(this._config.entities.map((entry) => entry.entity));
+      this._range = HISTORY_RANGES.some((item) => item.id === this._config.default_range)
+        ? this._config.default_range
+        : "1d";
       this._loaded = false;
-      if (this._built) this._load();
+      if (this._built) {
+        this._renderShell();
+        this._load();
+      }
     }
 
     set hass(hass) {
@@ -1527,6 +1847,7 @@
       this._built = true;
       this.shadowRoot.replaceChildren(this._style, document.createElement("div"));
       this._root = this.shadowRoot.lastElementChild;
+      this._root.addEventListener("click", this._onRange);
       this._renderShell();
       this._load();
       this._refreshTimer = setInterval(() => this._load(), 5 * 60 * 1000);
@@ -1537,16 +1858,27 @@
       this._token++;
     }
 
+    _rangeDef() {
+      return HISTORY_RANGES.find((item) => item.id === this._range) || HISTORY_RANGES[3];
+    }
+
     _renderShell() {
       const title = this._config.title || "Recent history";
       const unit = this._unit();
-      const sub = `Last ${this._config.hours}h${unit ? ` · ${unit}` : ""}`;
-      this._root.innerHTML = `<ha-card><div class="wrap">
+      const range = this._rangeDef();
+      const sub = `Last ${range.label}${unit ? ` · ${unit}` : ""}`;
+      const ranges = HISTORY_RANGES.map(
+        (item) =>
+          `<button class="range-chip" type="button" data-range="${item.id}" aria-pressed="${item.id === range.id}">${item.label}</button>`,
+      ).join("");
+      this._legendBound = false;
+      this._root.innerHTML = `<ha-card class="${this._config.frameless ? "frameless" : ""}"><div class="wrap">
         <div class="head">
           <span class="head-icon"><ha-icon icon="${escapeHtml(this._config.icon || "mdi:chart-timeline-variant")}"></ha-icon></span>
           <h2 class="title">${escapeHtml(title)}</h2>
           <span class="sub">${escapeHtml(sub)}</span>
         </div>
+        <div class="ranges" data-ranges>${ranges}</div>
         <div data-chart></div>
         <div class="legend" data-legend></div>
       </div></ha-card>`;
@@ -1570,8 +1902,9 @@
         if (chart) chart.innerHTML = `<div class="status">Loading history…</div>`;
       }
       try {
+        const range = this._rangeDef();
         const end = new Date();
-        const start = new Date(end.getTime() - (this._config.hours || 24) * 3600000);
+        const start = new Date(end.getTime() - range.ms);
         const entityIds = this._config.entities.map((entry) => entry.entity);
         const res = await this._hass.callWS({
           type: "history/history_during_period",
@@ -1733,8 +2066,7 @@
         return;
       }
       if (visible.every((series) => series.segments.length === 0)) {
-        const hours = Number(this._config.hours) || 24;
-        chart.innerHTML = `<div class="status">No recorded history in the last ${hours} hour${hours === 1 ? "" : "s"}.</div>`;
+        chart.innerHTML = `<div class="status">No recorded history in the last ${escapeHtml(this._rangeDef().label)}.</div>`;
         return;
       }
       const W = 760;

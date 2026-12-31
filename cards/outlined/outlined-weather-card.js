@@ -171,6 +171,7 @@ class OutlinedWeatherCard extends HTMLElement {
         display: block;
         --ow-surface: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
         --ow-line: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
+        container-type: inline-size;
       }
       ha-card {
         background: var(--ha-card-background, var(--card-background-color));
@@ -322,6 +323,21 @@ class OutlinedWeatherCard extends HTMLElement {
         .ow { padding: 16px; }
         .ow-temp { font-size: 40px; }
         .ow-aq-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+      @container (max-width: 460px) {
+        .ow { padding: 14px 14px 12px; }
+        .ow-head { gap: 11px; }
+        .ow-cond-icon { width: 48px; height: 48px; padding: 10px; border-radius: 15px; --mdc-icon-size: 28px; }
+        .ow-temp { font-size: 38px; }
+        .ow-desc { font-size: 14px; }
+        .ow-forecast { grid-auto-columns: minmax(56px, 1fr); gap: 6px; margin-top: 12px; }
+        .ow-day { padding: 8px 3px 7px; border-radius: 15px; }
+        .ow-divider { margin: 12px 0; }
+        .ow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .ow-chip { padding: 9px; gap: 8px; border-radius: 15px; }
+        .ow-chip ha-icon { width: 30px; height: 30px; padding: 6px; border-radius: 9px; --mdc-icon-size: 18px; }
+        .ow-chip-value { font-size: 13.5px; }
+        .ow-aq-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
       }
       @media (prefers-reduced-motion: reduce) {
         .ow-head { transition: none; }

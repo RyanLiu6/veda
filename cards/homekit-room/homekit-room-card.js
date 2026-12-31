@@ -14,9 +14,38 @@
  * red by kind, and metrics use green/yellow/orange/red state bands (including
  * batteries: >=75 green, >=50 yellow, >=25 orange, <25 red).
  */
+import {
+  displayEntityName,
+  getDisplayLabels,
+  onDisplayLabels,
+} from "/local/community/shared/display-labels.js";
+
 (() => {
   const CARD_TAG = "homekit-room-card";
   const BOARD_TAG = "homekit-board-card";
+  const ROOM_ORDER = [
+    // Ground
+    "entrance",
+    "office",
+    "garage",
+    "hobby_room",
+    "guest_bedroom_g",
+    "guest_washroom_l",
+    "living_room_g",
+    // Upper
+    "living_room",
+    "kitchen_u",
+    "bedroom",
+    "master_washroom",
+    "guest_washroom",
+    "guest_bedroom_u",
+    "gaming_room",
+  ];
+  const ROOM_RANK = new Map(ROOM_ORDER.map((id, index) => [id, index]));
+  const roomRank = (areaId) => {
+    const rank = ROOM_RANK.get(areaId);
+    return rank === undefined ? Number.MAX_SAFE_INTEGER : rank;
+  };
   const ARC_RADIUS = 45;
   const ARC_CIRCUMFERENCE = 2 * Math.PI * ARC_RADIUS;
   const ARC_SWEEP = 270;
@@ -99,7 +128,7 @@
     :host {
       display: block;
       grid-column: 1 / -1;
-      --hk-bg: var(--ha-card-background, var(--card-background-color, #17171a));
+      --hk-bg: var(--glass-base, var(--ha-card-background, var(--card-background-color, #17171a)));
       --hk-text: var(--primary-text-color, #f2f2f7);
       --hk-muted: var(--secondary-text-color, #9a9aa3);
       --hk-divider: var(--divider-color, rgba(127, 127, 127, 0.22));
@@ -138,6 +167,9 @@
       box-shadow: none;
       border-radius: 0;
       overflow: visible;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      container-type: inline-size;
     }
 
     ha-card.root-card[data-empty="true"] {
@@ -158,6 +190,55 @@
     .group {
       min-width: 0;
     }
+
+    .room-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 2px 0;
+      min-width: 0;
+    }
+    .room-heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      color: var(--hk-muted);
+      --mdc-icon-size: 18px;
+    }
+    .room-heading span {
+      color: var(--hk-text);
+      font-size: 18px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .room-activity {
+      appearance: none;
+      border: 1px solid var(--hk-line);
+      background: var(--hk-surface);
+      color: var(--hk-text);
+      min-height: 34px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      flex: none;
+      --mdc-icon-size: 16px;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    }
+    .room-activity:hover {
+      background: var(--hk-surface-strong);
+      border-color: color-mix(in srgb, var(--hk-text) 18%, transparent);
+    }
+    .room-activity:active { transform: scale(0.97); }
 
     .group-head {
       display: flex;
@@ -186,6 +267,56 @@
 
     .group-link:hover .group-title {
       color: var(--hk-text);
+    }
+
+    .board-subgroups {
+      --hk-board-tile-w: 150px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 14px 16px;
+    }
+
+    .board-subgroup {
+      flex: 0 1 auto;
+      width: min(
+        100%,
+        calc(
+          var(--room-cols, 1) * var(--hk-board-tile-w) +
+            (var(--room-cols, 1) - 1) * 10px
+        )
+      );
+      min-width: 0;
+    }
+
+    .board-subgroup .tile-grid,
+    .board-subgroup .status-grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hk-board-tile-w)), 1fr));
+    }
+
+    .board-subgroup .metric-grid {
+      grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, var(--hk-board-tile-w)), 1fr)
+      );
+    }
+
+    .subgroup-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 6px 2px;
+      color: var(--hk-muted);
+      --mdc-icon-size: 16px;
+    }
+
+    .subgroup-title {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 650;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
     }
 
     .tile-grid,
@@ -222,6 +353,7 @@
 
     .tile {
       --tone: var(--hk-amber);
+      position: relative;
       appearance: none;
       border: 1px solid var(--hk-line);
       border-radius: var(--hk-radius);
@@ -322,6 +454,37 @@
     .tile.pending {
       animation: hk-breathe 1.1s ease-in-out infinite;
       border-color: color-mix(in srgb, var(--tone) 42%, var(--hk-line));
+    }
+
+    .tile-activity {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      appearance: none;
+      border: 1px solid var(--hk-line);
+      background: color-mix(in srgb, var(--hk-text) 6%, transparent);
+      color: var(--hk-muted);
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      opacity: 0.62;
+      --mdc-icon-size: 15px;
+      transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+    }
+    .tile-activity:hover,
+    .tile-activity:focus-visible {
+      opacity: 1;
+      color: var(--hk-text);
+      background: color-mix(in srgb, var(--hk-text) 12%, transparent);
+    }
+    .tile:has(.tile-activity) .tile-top,
+    .metric-tile:has(.tile-activity) .metric-copy,
+    .status-tile:has(.tile-activity) .status-copy {
+      padding-right: 28px;
     }
 
     .icon-wrap {
@@ -485,6 +648,7 @@
     /* Climate dial */
     .climate-tile {
       --climate-color: var(--hk-gray);
+      position: relative;
       display: grid;
       grid-template-columns: 132px minmax(0, 1fr);
       align-items: center;
@@ -818,6 +982,7 @@
 
     .status-tile {
       --tone: var(--hk-gray);
+      position: relative;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -922,6 +1087,7 @@
 
     .metric-tile {
       --tone: var(--hk-gray);
+      position: relative;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -1244,26 +1410,216 @@
       }
     }
 
-    @media (max-width: 520px) {
+    /* Glass Cards-inspired material: translucent surface + backdrop blur. */
+    .tile {
+      background:
+        linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.11)), transparent 42%),
+        color-mix(in srgb, var(--hk-bg) 68%, transparent);
+      -webkit-backdrop-filter: blur(18px) saturate(1.35);
+      backdrop-filter: blur(18px) saturate(1.35);
+      border-color: color-mix(in srgb, var(--hk-text) 14%, transparent);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+        0 12px 30px -20px rgba(0, 0, 0, 0.55);
+      min-height: 112px;
+      padding: 14px;
+      transition:
+        background 0.22s ease,
+        border-color 0.22s ease,
+        box-shadow 0.22s ease,
+        transform 0.16s ease,
+        opacity 0.2s ease;
+    }
+
+    .tile:hover {
+      transform: translateY(-1px);
+      border-color: color-mix(in srgb, var(--hk-text) 24%, transparent);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+        0 14px 32px -18px rgba(0, 0, 0, 0.58);
+    }
+
+    .tile:active,
+    .tile.pressed {
+      transform: scale(0.975);
+    }
+
+    .tile.active,
+    .tile.lock-tile.locked,
+    .tile.lock-tile.unlocked,
+    .tile.lock-tile.moving,
+    .tile.lock-tile.jammed,
+    .tile.cover-tile.open,
+    .tile.cover-tile.moving,
+    .status-tile.active {
+      background:
+        linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.13)), transparent 44%),
+        linear-gradient(
+          155deg,
+          color-mix(in srgb, var(--tone) 48%, transparent) 0%,
+          color-mix(in srgb, var(--tone) 24%, transparent) 60%,
+          color-mix(in srgb, var(--tone) 14%, transparent) 100%
+        ),
+        color-mix(in srgb, var(--hk-bg) 58%, transparent);
+      border-color: color-mix(in srgb, var(--tone) 58%, transparent);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+        0 12px 28px -16px color-mix(in srgb, var(--tone) 72%, transparent);
+    }
+
+    .tile .icon-wrap {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--hk-text) 8%, transparent);
+      box-shadow: inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18));
+    }
+
+    .tile.active .icon-wrap,
+    .tile.lock-tile.locked .icon-wrap,
+    .tile.lock-tile.unlocked .icon-wrap,
+    .tile.lock-tile.moving .icon-wrap,
+    .tile.lock-tile.jammed .icon-wrap,
+    .tile.cover-tile.open .icon-wrap,
+    .tile.cover-tile.moving .icon-wrap,
+    .status-tile.active .status-icon {
+      background: color-mix(in srgb, var(--tone) 30%, transparent);
+      color: color-mix(in srgb, var(--tone) 86%, var(--hk-text));
+    }
+
+    .climate-tile {
+      background:
+        linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.11)), transparent 42%),
+        color-mix(in srgb, var(--hk-bg) 68%, transparent);
+      -webkit-backdrop-filter: blur(18px) saturate(1.35);
+      backdrop-filter: blur(18px) saturate(1.35);
+      border-color: color-mix(in srgb, var(--hk-text) 14%, transparent);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+        0 12px 30px -20px rgba(0, 0, 0, 0.55);
+    }
+
+    .climate-tile[data-mode="heat"],
+    .climate-tile[data-mode="cool"],
+    .climate-tile[data-mode="heat_cool"],
+    .climate-tile[data-mode="auto"],
+    .climate-tile[data-mode="dry"],
+    .climate-tile[data-mode="fan_only"] {
+      background:
+        radial-gradient(
+          120% 120% at 0% 0%,
+          color-mix(in srgb, var(--climate-color) 26%, transparent),
+          transparent 58%
+        ),
+        linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.12)), transparent 42%),
+        linear-gradient(
+          155deg,
+          color-mix(in srgb, var(--climate-color) 30%, transparent) 0%,
+          color-mix(in srgb, var(--climate-color) 12%, transparent) 58%,
+          transparent 100%
+        ),
+        color-mix(in srgb, var(--hk-bg) 62%, transparent);
+      border-color: color-mix(in srgb, var(--climate-color) 48%, var(--hk-line));
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+        0 12px 28px -18px color-mix(in srgb, var(--climate-color) 62%, transparent);
+    }
+
+    .metric-tile {
+      background:
+        linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.1)), transparent 44%),
+        color-mix(in srgb, var(--hk-bg) 70%, transparent);
+      -webkit-backdrop-filter: blur(16px) saturate(1.3);
+      backdrop-filter: blur(16px) saturate(1.3);
+      border-color: color-mix(in srgb, var(--hk-text) 13%, transparent);
+      box-shadow: inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18));
+      border-radius: 17px;
+    }
+
+    .metric-tile[data-tone="good"],
+    .metric-tile[data-tone="yellow"],
+    .metric-tile[data-tone="orange"],
+    .metric-tile[data-tone="warn"],
+    .metric-tile[data-tone="bad"] {
+      background:
+        linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.12)), transparent 44%),
+        linear-gradient(
+          155deg,
+          color-mix(in srgb, var(--tone) 34%, transparent) 0%,
+          color-mix(in srgb, var(--tone) 16%, transparent) 62%,
+          transparent 100%
+        ),
+        color-mix(in srgb, var(--hk-bg) 64%, transparent);
+      border-color: color-mix(in srgb, var(--tone) 52%, var(--hk-line));
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
+        0 10px 24px -18px color-mix(in srgb, var(--tone) 58%, transparent);
+    }
+
+    @container (max-width: 460px) {
+      .room {
+        gap: 16px;
+        padding: 0 0 4px;
+      }
+
+      .group-head,
+      .subgroup-head {
+        margin-bottom: 7px;
+      }
+
+      .tile-grid,
+      .status-grid,
+      .metric-grid {
+        gap: 8px;
+      }
+
+      .board-subgroups {
+        --hk-board-tile-w: 132px;
+        gap: 10px 12px;
+      }
+
       .climate-tile {
-        grid-template-columns: 122px minmax(0, 1fr);
-        gap: 13px;
-        padding: 12px;
-        min-height: 148px;
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 11px;
+        padding: 11px;
+        min-height: 136px;
       }
 
       .dial {
-        width: 122px;
-        height: 122px;
+        width: 112px;
+        height: 112px;
       }
 
       .dial-target {
-        font-size: 26px;
+        font-size: 24px;
       }
 
       .tile {
-        min-height: 104px;
-        padding: 12px;
+        min-height: 94px;
+        padding: 10px;
+        gap: 8px;
+        border-radius: 16px;
+      }
+
+      .tile .icon-wrap {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        --mdc-icon-size: 19px;
+      }
+
+      .tile-name {
+        font-size: 12px;
+      }
+
+      .tile-state {
+        font-size: 10.5px;
+      }
+
+      .metric-tile,
+      .status-tile {
+        min-height: 82px;
+        padding: 10px;
       }
     }
 
@@ -1306,6 +1662,14 @@
       this._suppressClickUntil = 0;
       this._suppressClickEntity = null;
       this._interacting = false;
+      this._labels = getDisplayLabels();
+      this._labelsOff = onDisplayLabels(() => {
+        this._labels = getDisplayLabels();
+        if (this._built) {
+          this._resetBuild();
+          if (this._hass && this.isConnected) this._ensureBuilt();
+        }
+      });
 
       this._onClick = this._handleClick.bind(this);
       this._onInput = this._handleInput.bind(this);
@@ -1503,7 +1867,8 @@
       const st = this._hass.states?.[entityId];
       const reg = this._hass.entities?.[entityId];
       const raw = st?.attributes?.friendly_name || reg?.name || entityId;
-      const cleaned = this._cleanName(raw, this._areaName);
+      const cleaned =
+        displayEntityName(entityId, "", true) || this._cleanName(raw, this._areaName);
       if (domain === "climate") {
         if (/mysa/i.test(raw) || /mysa/i.test(cleaned)) {
           const version = /(?:mysa\s*)?bb\s*v(\d+)/i.exec(raw) || /(?:mysa\s*)?bb\s*v(\d+)/i.exec(cleaned);
@@ -1547,6 +1912,9 @@
       const result = [];
       for (const entityId of Object.keys(hass.entities || {})) {
         if (!hass.states?.[entityId]) continue;
+        const reg = hass.entities[entityId];
+        if (reg?.hidden_by || reg?.disabled_by) continue;
+        if (reg?.platform === "keyframe_lights") continue;
         if (this._entityArea(entityId) === area) result.push(entityId);
       }
       return result;
@@ -1801,19 +2169,24 @@
       return "mdi:gauge";
     }
 
-    _boardName(entityId, st, opts, kind) {
-      let name = opts.name || opts.label || st.attributes?.friendly_name || entityId;
+    _boardName(entityId, st, opts, kind, roomSpecific = false) {
+      let name =
+        opts.name ||
+        opts.label ||
+        (roomSpecific ? displayEntityName(entityId, "", true) : "") ||
+        st.attributes?.friendly_name ||
+        entityId;
       if (kind === "binary" && / water leak$/i.test(name)) {
         name = name.replace(/\s+water leak$/i, "");
       }
       return name;
     }
 
-    _boardEntry(entityId, st, opts = {}) {
+    _boardEntry(entityId, st, opts = {}, roomSpecific = false) {
       const domain = entityId.split(".")[0];
       const attrs = st.attributes || {};
       const kind = this._boardKind(entityId, st, opts);
-      const name = this._boardName(entityId, st, opts, kind);
+      const name = this._boardName(entityId, st, opts, kind, roomSpecific);
       if (opts.icon) this._icons.set(entityId, opts.icon);
       this._names.set(entityId, name);
       if (kind === "metric") {
@@ -1934,6 +2307,7 @@
             }
           }
         }
+        const roomSpecific = raw.group_by === "area";
         const entries = [];
         for (const { entityId, opts } of candidates) {
           if (!entityId) {
@@ -1952,7 +2326,7 @@
           if (used.has(entityId)) continue;
           const st = states[entityId];
           if (!st) continue;
-          const item = this._boardEntry(entityId, st, opts);
+          const item = this._boardEntry(entityId, st, opts, roomSpecific);
           if (!item) continue;
           used.add(entityId);
           entries.push(item);
@@ -1997,12 +2371,39 @@
         }
         const navigationPath =
           raw.navigation_path || (raw.tap_action && raw.tap_action.navigation_path) || "";
+        let groups = null;
+        if (raw.group_by === "area") {
+          const byArea = new Map();
+          for (const item of entries) {
+            const areaId = item.entityId ? this._entityArea(item.entityId) : null;
+            const area = areaId ? this._hass.areas?.[areaId] : null;
+            const key = areaId || "__unassigned";
+            if (!byArea.has(key)) {
+              byArea.set(key, {
+                id: areaId || "",
+                title: area?.name || "Unassigned",
+                icon: area?.icon || "mdi:map-marker-question-outline",
+                items: [],
+              });
+            }
+            byArea.get(key).items.push(item);
+          }
+          groups = [...byArea.values()].sort((a, b) => {
+            const rankA = roomRank(a.id);
+            const rankB = roomRank(b.id);
+            if (rankA !== rankB) return rankA - rankB;
+            if (!a.id && b.id) return 1;
+            if (a.id && !b.id) return -1;
+            return a.title.localeCompare(b.title);
+          });
+        }
         sections.push({
           title: raw.title || "",
           icon: raw.icon || "",
           layout,
           navigationPath,
           items: entries,
+          groups,
         });
       }
       this._inv = inv;
@@ -2193,12 +2594,36 @@
           <p>No accessories are assigned to this room yet.</p>
         </div>`);
       }
-      return `<ha-card class="root-card"><div class="room">${html.join("")}<div class="toast" role="status" aria-live="polite"></div></div></ha-card>`;
+      const roomId = this._config.area;
+      const toolbar = `<div class="room-toolbar">
+        <div class="room-heading"><ha-icon icon="${escapeHtml(this._hass?.areas?.[roomId]?.icon || "mdi:home-outline")}"></ha-icon><span>${escapeHtml(this._areaName)}</span></div>
+        <a class="room-activity" href="/dashboard-activity/overview?room=${encodeURIComponent(roomId)}"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon><span>Activity</span></a>
+      </div>`;
+      return `<ha-card class="root-card"><div class="room">${toolbar}${html.join("")}<div class="toast" role="status" aria-live="polite"></div></div></ha-card>`;
     }
 
     _boardShellHtml() {
       const html = this._boardSections
         .map((section) => {
+          if (Array.isArray(section.groups)) {
+            const content = section.groups
+              .map((group) => {
+                const items = group.items.map((item) => this._boardItemHtml(item)).join("");
+                const cols = Math.min(Math.max(group.items.length, 1), 4);
+                return `<div class="board-subgroup" data-area="${escapeHtml(group.id || "unassigned")}" style="--room-cols:${cols}">
+                  <div class="subgroup-head"><ha-icon icon="${escapeHtml(group.icon)}"></ha-icon><h4 class="subgroup-title">${escapeHtml(group.title)}</h4></div>
+                  <div class="${escapeHtml(section.layout)}">${items}</div>
+                </div>`;
+              })
+              .join("");
+            return this._sectionHtml(
+              escapeHtml(section.title),
+              escapeHtml(section.icon),
+              "board-subgroups",
+              content,
+              section.navigationPath,
+            );
+          }
           const content = section.items.map((item) => this._boardItemHtml(item)).join("");
           return this._sectionHtml(
             escapeHtml(section.title),
@@ -2209,7 +2634,7 @@
           );
         })
         .join("");
-      return `<ha-card class="root-card"${html ? "" : ' data-empty="true"'}><div class="room">${html}<div class="toast" role="status" aria-live="polite"></div></div></ha-card>`;
+      return `<ha-card class="root-card"${html ? "" : ' data-empty="true"'}><div class="room board">${html}<div class="toast" role="status" aria-live="polite"></div></div></ha-card>`;
     }
 
     _boardItemHtml(item) {
@@ -2259,6 +2684,10 @@
       </section>`;
     }
 
+    _activityButton(entityId, name) {
+      return `<button class="tile-activity" type="button" data-action="activity" data-entity="${escapeHtml(entityId)}" title="View activity for ${escapeHtml(name)}" aria-label="View activity for ${escapeHtml(name)}"><ha-icon icon="mdi:chart-timeline-variant"></ha-icon></button>`;
+    }
+
     _icon(name) {
       return `<ha-icon icon="${name}"></ha-icon>`;
     }
@@ -2267,6 +2696,7 @@
       const name = this._names.get(entityId) || this._displayName(entityId, "light");
       const icon = this._icons.get(entityId) || "mdi:lightbulb";
       return `<div class="tile light-tile" role="button" tabindex="0" data-action="toggle" data-domain="light" data-entity="${escapeHtml(entityId)}" aria-label="${escapeHtml(name)}" aria-pressed="false">
+        ${this._activityButton(entityId, name)}
         <div class="tile-top"><span class="icon-wrap">${this._icon(icon)}</span></div>
         <div class="tile-meta"><div class="tile-name">${escapeHtml(name)}</div><div class="tile-state">Off</div></div>
         <div class="brightness"><input class="brightness-slider" type="range" min="0" max="100" step="1" data-entity="${escapeHtml(entityId)}" aria-label="${escapeHtml(name)} brightness" disabled></div>
@@ -2277,6 +2707,7 @@
       const name = this._names.get(entityId) || this._displayName(entityId, "switch");
       const icon = this._icons.get(entityId) || "mdi:power-socket";
       return `<div class="tile outlet-tile" role="button" tabindex="0" data-action="toggle" data-domain="switch" data-entity="${escapeHtml(entityId)}" aria-label="${escapeHtml(name)}" aria-pressed="false">
+        ${this._activityButton(entityId, name)}
         <div class="tile-top"><span class="icon-wrap">${this._icon(icon)}</span></div>
         <div class="tile-meta"><div class="tile-name">${escapeHtml(name)}</div><div class="tile-state">Off</div></div>
       </div>`;
@@ -2287,6 +2718,7 @@
       const domain = entityId.split(".")[0];
       const icon = this._icons.get(entityId) || "mdi:toggle-switch-off-outline";
       return `<div class="tile toggle-tile" role="button" tabindex="0" data-action="toggle" data-domain="${escapeHtml(domain)}" data-entity="${escapeHtml(entityId)}" aria-label="${escapeHtml(name)}" aria-pressed="false">
+        ${this._activityButton(entityId, name)}
         <div class="tile-top"><span class="icon-wrap">${this._icon(icon)}</span></div>
         <div class="tile-meta"><div class="tile-name">${escapeHtml(name)}</div><div class="tile-state">Off</div></div>
       </div>`;
@@ -2346,6 +2778,7 @@
       const name = this._names.get(entityId) || this._displayName(entityId, "lock");
       const icon = this._icons.get(entityId) || "mdi:lock";
       return `<div class="tile lock-tile" role="button" tabindex="0" data-action="toggle" data-domain="lock" data-entity="${escapeHtml(entityId)}" aria-label="${escapeHtml(name)}" aria-pressed="false">
+        ${this._activityButton(entityId, name)}
         <div class="tile-top"><span class="icon-wrap">${this._icon(icon)}</span></div>
         <div class="tile-meta"><div class="tile-name">${escapeHtml(name)}</div><div class="tile-state">Locked</div></div>
       </div>`;
@@ -2355,6 +2788,7 @@
       const name = this._names.get(entityId) || this._displayName(entityId, "cover");
       const icon = this._icons.get(entityId) || "mdi:garage";
       return `<div class="tile cover-tile" role="button" tabindex="0" data-action="toggle" data-domain="cover" data-entity="${escapeHtml(entityId)}" aria-label="${escapeHtml(name)}" aria-pressed="false">
+        ${this._activityButton(entityId, name)}
         <div class="tile-top"><span class="icon-wrap">${this._icon(icon)}</span></div>
         <div class="tile-meta"><div class="tile-name">${escapeHtml(name)}</div><div class="tile-state">Closed</div></div>
       </div>`;
@@ -2369,6 +2803,7 @@
         .map((mode) => `<button class="mode-chip" type="button" data-action="climate-mode" data-entity="${escapeHtml(entityId)}" data-mode="${escapeHtml(mode)}" aria-pressed="false">${escapeHtml(MODE_LABELS[mode] || titleCase(mode))}</button>`)
         .join("");
       return `<div class="climate-tile" data-entity="${escapeHtml(entityId)}" data-mode="off">
+        ${this._activityButton(entityId, name)}
         <div class="dial" role="slider" tabindex="0" data-entity="${escapeHtml(entityId)}" aria-label="${escapeHtml(name)} target temperature" aria-valuemin="7" aria-valuemax="35" aria-valuenow="20" aria-valuetext="Target temperature">
           <svg viewBox="0 0 120 120" aria-hidden="true">
             <circle class="dial-track" cx="60" cy="60" r="${ARC_RADIUS}" transform="rotate(135 60 60)" stroke-dasharray="${ARC_LENGTH} ${ARC_CIRCUMFERENCE}"></circle>
@@ -2415,6 +2850,7 @@
                         : "mdi:door-closed";
       }
       return `<div class="status-tile" data-kind="${escapeHtml(sensor.kind)}" data-entity="${escapeHtml(sensor.eid)}">
+        ${this._activityButton(sensor.eid, name)}
         <span class="status-icon">${this._icon(icon)}</span>
         <div class="status-copy"><div class="status-name">${escapeHtml(name)}</div><div class="status-state">—</div></div>
       </div>`;
@@ -2422,6 +2858,7 @@
 
     _metricHtml(entry) {
       return `<div class="metric-tile" data-metric="${escapeHtml(entry.key)}" data-tone="neutral">
+        ${entry.eid && entry.eid.includes(".") ? this._activityButton(entry.eid, entry.label) : ""}
         <span class="metric-icon">${this._icon(entry.icon)}</span>
         <div class="metric-copy"><div class="metric-label">${escapeHtml(entry.label)}</div><div class="metric-value">—</div></div>
       </div>`;
@@ -2429,6 +2866,7 @@
 
     _boardMetricHtml(entry) {
       return `<div class="metric-tile" data-metric="${escapeHtml(entry.key)}" data-entity="${escapeHtml(entry.eid)}" data-tone="neutral" title="${escapeHtml(entry.label)}">
+        ${entry.eid ? this._activityButton(entry.eid, entry.label) : ""}
         <span class="metric-icon">${this._icon(entry.icon)}</span>
         <div class="metric-copy"><div class="metric-label">${escapeHtml(entry.label)}</div><div class="metric-value">—</div></div>
       </div>`;
@@ -2773,6 +3211,12 @@
       );
     }
 
+    _openActivity(entityId) {
+      const path = `/dashboard-activity/overview?entity=${encodeURIComponent(entityId)}`;
+      window.history.pushState(null, "", path);
+      window.dispatchEvent(new CustomEvent("location-changed", { bubbles: true, composed: true }));
+    }
+
     _pulseTile(entityId) {
       const el = this._root.querySelector(`.tile[data-entity="${entityId}"]`);
       if (!el || !el.animate) return;
@@ -2846,6 +3290,14 @@
     }
 
     _handleClick(event) {
+      const activityButton = event.target.closest?.("[data-action='activity']");
+      if (activityButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        this._openActivity(activityButton.dataset.entity);
+        return;
+      }
+
       const modeButton = event.target.closest?.("[data-action='climate-mode']");
       if (modeButton) {
         event.preventDefault();
