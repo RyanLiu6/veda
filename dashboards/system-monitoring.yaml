@@ -1,11 +1,16 @@
 views:
-- type: panel
+- type: sections
   title: Thread Mesh
   path: mesh
   icon: mdi:lan
-  cards:
-  - type: custom:thread-mesh-card
-    title: Thread Mesh
+  max_columns: 3
+  sections:
+  - type: grid
+    column_span: 3
+    cards:
+    - type: custom:thread-mesh-card
+      grid_options:
+        columns: 36
 - type: sections
   title: Non-Thread Devices
   path: non-thread-devices
@@ -15,12 +20,6 @@ views:
   - type: grid
     column_span: 3
     cards:
-    - type: heading
-      heading: Non-Thread Devices
-      heading_style: title
-      icon: mdi:wifi
-      grid_options:
-        columns: 36
     - type: custom:non-thread-devices-card
       grid_options:
         columns: 36
@@ -78,7 +77,6 @@ views:
     - type: custom:homekit-history-card
       title: Recent Usage
       icon: mdi:chart-timeline-variant
-      hours: 24
       min: 0
       max: 100
       unit: '%'
@@ -94,5 +92,7 @@ views:
         color: '#ff453a'
       grid_options:
         columns: 48
+      default_range: 1d
+      frameless: true
     column_span: 4
   max_columns: 4

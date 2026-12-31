@@ -1,15 +1,46 @@
 # Sanitized copy of the Nexus Home Assistant automations.
 # Notification targets, personal names, secrets, and gate coordinates are
 # placeholders; see README.
+- id: glass_theme_day_night
+  alias: Frontend — Glass Theme (Day/Night)
+  description: Sets Glass Day at sunrise and Glass Night at sunset, with startup
+    state chosen from sun.sun. Uses trigger IDs to avoid racing sun.sun updates.
+  triggers:
+  - id: start
+    trigger: homeassistant
+    event: start
+  - id: sunrise
+    trigger: sun
+    event: sunrise
+  - id: sunset
+    trigger: sun
+    event: sunset
+  actions:
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.id == 'sunrise' or (trigger.id == 'start' and
+          is_state('sun.sun', 'above_horizon')) }}
+      sequence:
+      - action: frontend.set_theme
+        data:
+          name: Glass Day
+          name_dark: Glass Day
+    default:
+    - action: frontend.set_theme
+      data:
+        name: Glass Night
+        name_dark: Glass Night
+  mode: single
 - id: grillplats_always_on
   alias: GRILLPLATS — Always On
-  description: Forces GRILLPLATS plugs back on whenever they are turned off, whether
-    by HomeKit, a scene, or any other source.
+  description: Forces the GRILLPLATS garage mini freezer plug back on whenever
+    it is turned off, whether by HomeKit, a scene, or any other source.
   triggers:
   - id: plug_turned_off
     entity_id:
     - switch.garage_mini_freezer_plug
-    - switch.office_mini_fridge_plug
     from:
     - 'on'
     to:
@@ -22,16 +53,10 @@
     event: start
     trigger: homeassistant
   conditions:
-  - condition: or
-    conditions:
-    - condition: state
-      entity_id: switch.garage_mini_freezer_plug
-      state:
-      - 'off'
-    - condition: state
-      entity_id: switch.office_mini_fridge_plug
-      state:
-      - 'off'
+  - condition: state
+    entity_id: switch.garage_mini_freezer_plug
+    state:
+    - 'off'
   actions:
   - if:
     - condition: trigger
@@ -40,55 +65,60 @@
     - delay:
         seconds: 2
   - target:
-      entity_id:
-      - switch.garage_mini_freezer_plug
-      - switch.office_mini_fridge_plug
+      entity_id: switch.garage_mini_freezer_plug
     action: switch.turn_on
     data: {}
   - data:
       name: GRILLPLATS Watchdog
-      message: 'Forced GRILLPLATS on (trigger: {{ trigger.id }})'
+      message: 'Forced GRILLPLATS Mini Freezer on (trigger: {{ trigger.id }})'
     action: logbook.log
   mode: restart
 - id: '1795593312427'
-  alias: Gaming Room — Occupancy Light
-  description: Turns gaming room light on with LWR02 occupancy when lux < 120 lx (or when lux drops below 120 lx while occupied)
-    and off after 60s clear. A manual off while occupied stays off until the room clears.
+  alias: Dining Room — Occupancy Light
+  description: >-
+    Turns the combined Living & Dining Room Lights on when the Dining Room LWR02
+    occupancy sensor sees someone and lux < 120 lx (or lux drops below 120 lx
+    while occupied), and off after 60s clear when the living room is also empty.
+    A manual off while either area is occupied stays off until both areas clear.
+    Skipped during Vacation Mode or while Guest Mode is on.
   triggers:
   - id: occupied
     trigger: state
     entity_id:
-    - binary_sensor.gaming_room_lwr02_occupancy
+    - binary_sensor.dining_room_lwr02_occupancy
     to: 'on'
   - id: dark
     trigger: numeric_state
     entity_id:
-    - sensor.gaming_room_lwr02_illuminance
+    - sensor.dining_room_lwr02_illuminance
     below: 120
   - id: clear
     trigger: state
     entity_id:
-    - binary_sensor.gaming_room_lwr02_occupancy
+    - binary_sensor.dining_room_lwr02_occupancy
     to: 'off'
     for:
       seconds: 60
-  - alias: Light turned off while still occupied
+  - alias: Combined lights turned off while still occupied
     id: relight
     trigger: state
-    entity_id: light.gaming_room_ms01_light
+    entity_id: light.living_dining_lights
     from: 'on'
     to: 'off'
     for:
       seconds: 15
-  - alias: Light turned off manually
+  - alias: Combined lights turned off manually
     id: manual_off
     trigger: state
-    entity_id: light.gaming_room_ms01_light
+    entity_id: light.living_dining_lights
     from: 'on'
     to: 'off'
   conditions:
   - condition: state
     entity_id: input_boolean.vacation_mode
+    state: 'off'
+  - condition: state
+    entity_id: input_boolean.guests_over
     state: 'off'
   actions:
   - choose:
@@ -99,29 +129,31 @@
         - dark
         - relight
       - condition: state
-        entity_id: input_boolean.gaming_room_light_manual_off
+        entity_id: input_boolean.living_dining_lights_manual_off
         state: 'off'
       - condition: state
-        entity_id: binary_sensor.gaming_room_lwr02_occupancy
+        entity_id: binary_sensor.dining_room_lwr02_occupancy
         state: 'on'
       - condition: state
-        entity_id: light.gaming_room_ms01_light
+        entity_id: light.living_dining_lights
         state: 'off'
       - condition: numeric_state
-        entity_id: sensor.gaming_room_lwr02_illuminance
+        entity_id: sensor.dining_room_lwr02_illuminance
         below: 120
       - condition: template
-        value_template: '{{ (now() - states.light.gaming_room_ms01_light.last_changed).total_seconds()
-          > 15 }}'
+        value_template: '{{ (now() - states.light.living_dining_lights.last_changed).total_seconds()
+          > 5 }}'
       sequence:
       - action: light.turn_on
         target:
-          entity_id: light.gaming_room_ms01_light
+          entity_id: light.living_dining_lights
+        data:
+          brightness_pct: 100
     - conditions:
       - condition: trigger
         id: manual_off
       - condition: state
-        entity_id: binary_sensor.gaming_room_lwr02_occupancy
+        entity_id: binary_sensor.dining_room_lwr02_occupancy
         state: 'on'
       - condition: template
         value_template: '{{ trigger.to_state.context.user_id is not none or trigger.to_state.context.parent_id
@@ -129,29 +161,30 @@
       sequence:
       - action: input_boolean.turn_on
         target:
-          entity_id: input_boolean.gaming_room_light_manual_off
+          entity_id: input_boolean.living_dining_lights_manual_off
     - conditions:
       - condition: trigger
         id: clear
+      - condition: state
+        entity_id: binary_sensor.living_room_u_combined_occupancy
+        state: 'off'
       sequence:
       - action: input_boolean.turn_off
         target:
-          entity_id: input_boolean.gaming_room_light_manual_off
-      - if:
-        - condition: state
-          entity_id: light.gaming_room_ms01_light
-          state: 'on'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.gaming_room_ms01_light
+          entity_id: input_boolean.living_dining_lights_manual_off
+      - action: light.turn_off
+        target:
+          entity_id: light.living_dining_lights
   mode: restart
 - id: '1795593346834'
   alias: Living Room — Motion & Occupancy Light
-  description: Turns Living Room Lights ON (100%) when LWR02 radar or Fregata AI sees someone
-    and room is dim (<250 lx). Keeps lights ON for 2 minutes after last presence or Fregata
-    speech/laughter/chatter, then turns OFF. A manual off while occupied stays off until the room clears.
-    Skipped during Vacation Mode or while Guest Mode is on.
+  description: >-
+    Turns the combined Living & Dining Room Lights on (100%) when LWR02 radar or
+    Fregata AI sees someone and the room is dim (<250 lx). Keeps lights on for
+    2 minutes after last presence or Fregata speech/laughter/chatter, then turns
+    off when the dining room is also clear. A manual off while either area is
+    occupied stays off until both areas clear. Skipped during Vacation Mode or
+    while Guest Mode is on.
   triggers:
   - alias: Room became occupied (LWR02 radar or Fregata person)
     id: occupied
@@ -171,18 +204,18 @@
     entity_id:
     - binary_sensor.living_room_u_combined_occupancy
     to: 'off'
-  - alias: Light turned off while still occupied
+  - alias: Combined lights turned off while still occupied
     id: relight
     trigger: state
-    entity_id: light.living_room_u_lights
+    entity_id: light.living_dining_lights
     from: 'on'
     to: 'off'
     for:
       seconds: 15
-  - alias: Light turned off manually
+  - alias: Combined lights turned off manually
     id: manual_off
     trigger: state
-    entity_id: light.living_room_u_lights
+    entity_id: light.living_dining_lights
     from: 'on'
     to: 'off'
   conditions:
@@ -201,24 +234,24 @@
         - dark
         - relight
       - condition: state
-        entity_id: input_boolean.living_room_light_manual_off
+        entity_id: input_boolean.living_dining_lights_manual_off
         state: 'off'
       - condition: state
         entity_id: binary_sensor.living_room_u_combined_occupancy
         state: 'on'
       - condition: state
-        entity_id: light.living_room_u_lights
+        entity_id: light.living_dining_lights
         state: 'off'
       - condition: numeric_state
         entity_id: sensor.living_room_u_lwr02_illuminance
         below: 250
       - condition: template
-        value_template: '{{ (now() - states.light.living_room_u_lights.last_changed).total_seconds()
+        value_template: '{{ (now() - states.light.living_dining_lights.last_changed).total_seconds()
           > 5 }}'
       sequence:
       - action: light.turn_on
         target:
-          entity_id: light.living_room_u_lights
+          entity_id: light.living_dining_lights
         data:
           brightness_pct: 100
     - conditions:
@@ -233,22 +266,20 @@
       sequence:
       - action: input_boolean.turn_on
         target:
-          entity_id: input_boolean.living_room_light_manual_off
+          entity_id: input_boolean.living_dining_lights_manual_off
     - conditions:
       - condition: trigger
         id: clear
+      - condition: state
+        entity_id: binary_sensor.dining_room_lwr02_occupancy
+        state: 'off'
       sequence:
       - action: input_boolean.turn_off
         target:
-          entity_id: input_boolean.living_room_light_manual_off
-      - if:
-        - condition: state
-          entity_id: light.living_room_u_lights
-          state: 'on'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.living_room_u_lights
+          entity_id: input_boolean.living_dining_lights_manual_off
+      - action: light.turn_off
+        target:
+          entity_id: light.living_dining_lights
   mode: restart
 - id: vacation_mode_execute_schedule
   alias: Vacation Mode — Execute Schedule
@@ -579,7 +610,7 @@
       title: 🔔 Front Doorbell
       message: Someone is at the front door.
       data:
-        url: /dashboard-home/room-entrance
+        url: /dashboard-security/camera
         push:
           interruption-level: time-sensitive
   - action: notify.mobile_app_phone_2
@@ -591,7 +622,7 @@
         ttl: 0
         priority: high
         channel: alerts
-        clickAction: /dashboard-home/room-entrance
+        clickAction: /dashboard-security/camera
   - action: notify.mobile_app_phone_3
     continue_on_error: true
     data:
@@ -601,7 +632,7 @@
         ttl: 0
         priority: high
         channel: alerts
-        clickAction: /dashboard-home/room-entrance
+        clickAction: /dashboard-security/camera
   mode: single
 - id: cameras_sync_tapo_time
   alias: Cameras — Sync Tapo Time (ONVIF)
@@ -1230,8 +1261,7 @@
     entity_id: alarm_control_panel.home
     to:
     - armed_night
-    - armed_away
-    - armed_home
+    - armed_vacation
   - id: disarmed
     trigger: state
     entity_id: alarm_control_panel.home
@@ -1310,8 +1340,7 @@
     entity_id: alarm_control_panel.home
     state:
     - armed_night
-    - armed_away
-    - armed_home
+    - armed_vacation
     - pending
     - triggered
   actions:
@@ -1323,11 +1352,12 @@
       name: Alarm Sensor Log
       message: "{{ trigger.event.data.new_state.name }} fired while alarm was {{ states('alarm_control_panel.home') }}."
   mode: queued
-- id: bedroom_button_2_all_lights_off
-  alias: "Bedroom Button 2 — All Lights Off"
-  description: Turns off every configured light when Button 2 on the bedroom IKEA BILRESA
-    dual button is single-pressed. Targets the whole light domain so new lights are
-    included automatically.
+- id: bedroom_button_2_bedtime_scene
+  alias: "Bedroom Button 2 — Bedtime Scene"
+  description: >-
+    Activates the Bedtime scene when Button 2 on the bedroom IKEA BILRESA dual button
+    is single-pressed. Marks occupied rooms as manually off first so occupancy
+    lighting does not relight them after the scene turns lights off.
   triggers:
   - trigger: state
     entity_id: event.master_bedroom_button_2
@@ -1341,30 +1371,26 @@
   actions:
   - if:
     - condition: state
-      entity_id: binary_sensor.gaming_room_lwr02_occupancy
-      state: 'on'
+      entity_id: input_boolean.vacation_mode
+      state: 'off'
+    - condition: template
+      value_template: >-
+        {{ is_state('binary_sensor.dining_room_lwr02_occupancy', 'on')
+           or is_state('binary_sensor.living_room_u_combined_occupancy', 'on') }}
     then:
     - action: input_boolean.turn_on
       target:
-        entity_id: input_boolean.gaming_room_light_manual_off
-  - if:
-    - condition: state
-      entity_id: binary_sensor.living_room_u_combined_occupancy
-      state: 'on'
-    then:
-    - action: input_boolean.turn_on
-      target:
-        entity_id: input_boolean.living_room_light_manual_off
-  - action: light.turn_off
+        entity_id: input_boolean.living_dining_lights_manual_off
+  - action: scene.turn_on
     target:
-      entity_id: all
+      entity_id: scene.bedtime
   mode: single
 - id: bedroom_button_1_master_bedroom_govee
-  alias: "Bedroom Button 1 — Master Bedroom Govee"
+  alias: "Bedroom Button 1 — Master Bedroom Ceiling Lights"
   description: >-
-    Top button on the bedroom IKEA BILRESA: single press turns the Govee strip on at
-    100% rich orange for everyday lighting; double press sets 25% purple for
-    bedtime browsing.
+    Top button on the bedroom IKEA BILRESA: single press turns the ceiling lights on at
+    100% rich orange for everyday lighting; double press sets 1% dark purple
+    for bedtime browsing.
   triggers:
   - trigger: state
     entity_id: event.master_bedroom_button_1
@@ -1386,7 +1412,7 @@
       sequence:
       - action: light.turn_on
         target:
-          entity_id: light.master_bedroom_led_strip
+          entity_id: light.master_bedroom_ceiling_lights
         data:
           brightness_pct: 100
           rgb_color:
@@ -1401,18 +1427,17 @@
       sequence:
       - action: light.turn_on
         target:
-          entity_id: light.master_bedroom_led_strip
+          entity_id: light.master_bedroom_ceiling_lights
         data:
-          brightness_pct: 25
-          rgb_color:
-          - 191
-          - 90
-          - 242
+          brightness_pct: 1
+          hs_color:
+          - 259
+          - 100
   mode: queued
 - id: office_button_1_lights_on
   alias: Office Button 1 — Lights On
   description: Single-press top button on the office BILRESA turns on the IKEA
-    lamp and the MS01 light. The lamp then follows adaptive color temperature.
+    Office Lamp and Office Lights.
   triggers:
   - trigger: state
     entity_id: event.office_button_1
@@ -1428,12 +1453,12 @@
     target:
       entity_id:
       - light.office_lamp
-      - light.office_ms01_light
+      - light.office_lights
   mode: queued
 - id: office_button_2_lights_off
   alias: Office Button 2 — Lights Off
   description: Single-press bottom button on the office BILRESA turns off both the
-    IKEA lamp and the MS01 light.
+    IKEA Office Lamp and Office Lights.
   triggers:
   - trigger: state
     entity_id: event.office_button_2
@@ -1449,47 +1474,44 @@
     target:
       entity_id:
       - light.office_lamp
-      - light.office_ms01_light
+      - light.office_lights
   mode: queued
-- id: office_lamp_adaptive_lighting
-  alias: Office Lamp — Adaptive Light
+- id: mysa_target_cap_24
+  alias: Climate — Mysa Target Cap (24 °C)
   description: >-
-    Keeps the office IKEA lamp on an adaptive white balance while it is on:
-    warm 2200 K overnight, easing to 5200 K through the morning, daytime
-    neutral through 4 PM, then warming back to 2200 K by 9 PM. Preserves the
-    lamp's current brightness.
+    Backup heaters should never be set above 24 °C. Hourly check caps any
+    Mysa thermostat (climate.*mysa*) whose target temperature is above 24 °C
+    back to 24 °C and logs the correction.
   triggers:
-  - trigger: state
-    entity_id: light.office_lamp
-    to: "on"
   - trigger: time_pattern
-    minutes: /15
+    hours: /1
   - trigger: homeassistant
     event: start
-  conditions:
-  - condition: state
-    entity_id: light.office_lamp
-    state: "on"
   actions:
   - variables:
-      target_kelvin: >-
-        {% set m = now().hour * 60 + now().minute %}
-        {% if m < 360 %}2200
-        {% elif m < 540 %}{{ (2200 + (m - 360) * 3000 / 180) | round | int }}
-        {% elif m < 960 %}5200
-        {% elif m < 1260 %}{{ (5200 - (m - 960) * 3000 / 300) | round | int }}
-        {% else %}2200{% endif %}
-  - if:
-    - condition: template
-      value_template: >-
-        {% set current = state_attr('light.office_lamp', 'color_temp_kelvin') | int(0) %}
-        {{ current == 0 or (current - target_kelvin | int(0)) | abs > 80 }}
-    then:
-    - action: light.turn_on
-      target:
-        entity_id: light.office_lamp
-      data:
-        color_temp_kelvin: "{{ target_kelvin | int(0) }}"
-        brightness: "{{ state_attr('light.office_lamp', 'brightness') | int(255) }}"
-        transition: 2
+      over_limit: >-
+        {% set ns = namespace(entities=[]) %}
+        {% for s in states.climate %}
+          {% if 'mysa' in s.entity_id and s.attributes.temperature is number and s.attributes.temperature > 24 %}
+            {% set ns.entities = ns.entities + [s.entity_id] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.entities }}
+  - repeat:
+      for_each: "{{ over_limit }}"
+      sequence:
+      - variables:
+          old_target: "{{ state_attr(repeat.item, 'temperature') }}"
+      - action: climate.set_temperature
+        target:
+          entity_id: "{{ repeat.item }}"
+        data:
+          temperature: 24
+      - action: logbook.log
+        data:
+          name: Mysa Target Cap
+          message: >-
+            Lowered {{ state_attr(repeat.item, 'friendly_name') or repeat.item }}
+            target from {{ old_target }} °C to 24 °C
+          entity_id: "{{ repeat.item }}"
   mode: single

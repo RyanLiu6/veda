@@ -23,10 +23,10 @@
             {% set n = now() %}
             {% set horizon = n + timedelta(hours=24) %}
             {% set ns = namespace(events=[]) %}
-            {% set lr = expand('group.vacation_living_room_light') | map(attribute='entity_id') | list | first | default('light.living_room_u_lights') %}
-            {% set office = expand('group.vacation_office_light') | map(attribute='entity_id') | list | first | default('light.office_ms01_light') %}
+            {% set lr = expand('group.vacation_living_room_lights') | map(attribute='entity_id') | list | first | default('light.living_room_u_lights') %}
+            {% set office = expand('group.vacation_office_lights') | map(attribute='entity_id') | list | first | default('light.office_lights') %}
             {% set office_lamp = expand('group.vacation_office_lamp') | map(attribute='entity_id') | list | first | default('light.office_lamp') %}
-            {% set gaming = expand('group.vacation_gaming_light') | map(attribute='entity_id') | list | first | default('light.gaming_room_ms01_light') %}
+            {% set gaming = expand('group.vacation_gaming_lights') | map(attribute='entity_id') | list | first | default('light.gaming_room_lights') %}
             {% set raw_sunset = state_attr('sun.sun', 'next_setting') %}
             {% set next_sunset = as_datetime(raw_sunset) | as_local if raw_sunset else none %}
             {# Generate today and tomorrow so the 24h window does not end at midnight. #}
@@ -49,7 +49,7 @@
                   {% set ns.events = ns.events + [{
                     'dt': lr_on.isoformat(),
                     'entity_id': lr,
-                    'name': 'Living Room Light',
+                    'name': 'Living Room Lights',
                     'state': 'on',
                     'brightness_pct': 55 + (rs.vals[4] % 31),
                     'transition': 3
@@ -59,7 +59,7 @@
                   {% set ns.events = ns.events + [{
                     'dt': lr_off.isoformat(),
                     'entity_id': lr,
-                    'name': 'Living Room Light',
+                    'name': 'Living Room Lights',
                     'state': 'off',
                     'transition': 3
                   }] %}
@@ -75,7 +75,7 @@
                   {% set ns.events = ns.events + [{
                     'dt': lr_now.isoformat(),
                     'entity_id': lr,
-                    'name': 'Living Room Light',
+                    'name': 'Living Room Lights',
                     'state': 'on',
                     'brightness_pct': 55 + (rs.vals[5] % 31),
                     'transition': 3
@@ -85,7 +85,7 @@
                   {% set ns.events = ns.events + [{
                     'dt': lr_off_today.isoformat(),
                     'entity_id': lr,
-                    'name': 'Living Room Light',
+                    'name': 'Living Room Lights',
                     'state': 'off',
                     'transition': 3
                   }] %}
@@ -99,7 +99,7 @@
                   {% set ns.events = ns.events + [{
                     'dt': office_on.isoformat(),
                     'entity_id': office,
-                    'name': 'Office Light',
+                    'name': 'Office Lights',
                     'state': 'on',
                     'brightness_pct': 70 + (rs.vals[8] % 31),
                     'transition': 3
@@ -109,7 +109,7 @@
                   {% set ns.events = ns.events + [{
                     'dt': office_off.isoformat(),
                     'entity_id': office,
-                    'name': 'Office Light',
+                    'name': 'Office Lights',
                     'state': 'off',
                     'transition': 3
                   }] %}
@@ -143,7 +143,7 @@
                   {% set ns.events = ns.events + [{
                     'dt': gaming_on.isoformat(),
                     'entity_id': gaming,
-                    'name': 'Gaming Room Light',
+                    'name': 'Gaming Room Lights',
                     'state': 'on',
                     'brightness_pct': 60 + (rs.vals[14] % 31),
                     'transition': 3
@@ -153,7 +153,7 @@
                   {% set ns.events = ns.events + [{
                     'dt': gaming_off.isoformat(),
                     'entity_id': gaming,
-                    'name': 'Gaming Room Light',
+                    'name': 'Gaming Room Lights',
                     'state': 'off',
                     'transition': 3
                   }] %}
@@ -274,10 +274,9 @@
       unit_of_measurement: "°C"
       state_class: measurement
       availability: >
-        {{ [states('sensor.gaming_room_lwr02_temperature'), states('sensor.gaming_room_gaming_room_mysa_bb_v3_temperature')] | select('is_number') | list | length > 0 }}
+        {{ [states('sensor.gaming_room_gaming_room_mysa_bb_v3_temperature')] | select('is_number') | list | length > 0 }}
       state: >
         {% set vals = [
-          states('sensor.gaming_room_lwr02_temperature'),
           states('sensor.gaming_room_gaming_room_mysa_bb_v3_temperature')
         ] | select('is_number') | map('float') | list %}
         {{ (vals | sum / vals | length) | round(1) }}
@@ -288,10 +287,9 @@
       unit_of_measurement: "%"
       state_class: measurement
       availability: >
-        {{ [states('sensor.gaming_room_lwr02_humidity'), states('sensor.gaming_room_gaming_room_mysa_bb_v3_humidity')] | select('is_number') | list | length > 0 }}
+        {{ [states('sensor.gaming_room_gaming_room_mysa_bb_v3_humidity')] | select('is_number') | list | length > 0 }}
       state: >
         {% set vals = [
-          states('sensor.gaming_room_lwr02_humidity'),
           states('sensor.gaming_room_gaming_room_mysa_bb_v3_humidity')
         ] | select('is_number') | map('float') | list %}
         {{ (vals | sum / vals | length) | round(0) }}
@@ -490,8 +488,8 @@
       state: >
         {% set ids = [
           'sensor.master_bedroom_plug_power',
-          'sensor.living_room_u_hallway_plug_power',
-          'sensor.office_mini_fridge_plug_power',
+          'sensor.upper_living_room_buffet_lights_power',
+          'sensor.upper_living_room_island_lights_power',
           'sensor.garage_mini_freezer_plug_power'
         ] %}
         {{ ids | map('states') | map('float', 0) | sum | round(1) }}
@@ -548,8 +546,8 @@
       availability: >
         {% set ids = [
           'sensor.master_bedroom_plug_energy',
-          'sensor.living_room_u_hallway_plug_energy',
-          'sensor.office_mini_fridge_plug_energy',
+          'sensor.upper_living_room_buffet_lights_energy',
+          'sensor.upper_living_room_island_lights_energy',
           'sensor.garage_mini_freezer_plug_energy',
           'sensor.master_bedroom_master_bedroom_mwhma06c2as1_air_conditioner_total_energy_consumption',
           'sensor.gaming_room_gaming_room_mwhma06c2as1_air_conditioner_total_energy_consumption',
@@ -564,8 +562,8 @@
       state: >
         {% set ids = [
           'sensor.master_bedroom_plug_energy',
-          'sensor.living_room_u_hallway_plug_energy',
-          'sensor.office_mini_fridge_plug_energy',
+          'sensor.upper_living_room_buffet_lights_energy',
+          'sensor.upper_living_room_island_lights_energy',
           'sensor.garage_mini_freezer_plug_energy',
           'sensor.master_bedroom_master_bedroom_mwhma06c2as1_air_conditioner_total_energy_consumption',
           'sensor.gaming_room_gaming_room_mwhma06c2as1_air_conditioner_total_energy_consumption',
@@ -582,132 +580,22 @@
       unique_id: thread_mesh_summary
       icon: mdi:lan
       state: >
-        {% set roles = [
-          'sensor.master_bedroom_air_quality_monitor_thread_routing_role',
-          'sensor.office_air_quality_monitor_thread_routing_role',
-          'sensor.entrance_front_door_lock_thread_routing_role',
-          'sensor.office_button_thread_routing_role',
-          'sensor.master_bedroom_button_thread_routing_role',
-          'sensor.living_room_u_lights_thread_routing_role',
-          'sensor.gaming_room_light_thread_routing_role',
-          'sensor.master_bedroom_plug_thread_routing_role',
-          'sensor.living_room_u_hallway_plug_thread_routing_role',
-          'sensor.office_mini_fridge_plug_thread_routing_role',
-          'sensor.garage_mini_freezer_plug_thread_routing_role',
-          'sensor.office_lamp_thread_routing_role',
-          'sensor.kitchen_water_leak_thread_routing_role',
-          'sensor.master_washroom_water_leak_thread_routing_role',
-          'sensor.guest_washroom_u_water_leak_thread_routing_role',
-          'sensor.office_powder_room_water_leak_thread_routing_role',
-          'sensor.guest_washroom_l_water_leak_thread_routing_role',
-          'sensor.living_room_g_kitchen_sink_leak_thread_routing_role',
-          'sensor.living_room_u_myggbett_door_window_sensor_thread_routing_role',
-          'sensor.gaming_room_lwr02_thread_routing_role',
-          'sensor.living_room_u_lwr02_thread_routing_role',
-          'sensor.living_room_g_suite_door_thread_routing_role',
-          'sensor.garage_entrance_door_thread_routing_role',
-          'sensor.entrance_front_door_thread_routing_role',
-          'sensor.office_ms01_light_thread_routing_role'
-        ] %}
-        {% set ns = namespace(up=0) %}
-        {% for eid in roles %}
-          {% if states(eid) not in ['unavailable', 'unknown', 'none'] %}
-            {% set ns.up = ns.up + 1 %}
-          {% endif %}
-        {% endfor %}
-        {{ ns.up }}/{{ roles | length }} online
+        {% set roles = states.sensor | selectattr('entity_id', 'search', '_thread_routing_role(_\d+)?$') | list %}
+        {% set online = roles | rejectattr('state', 'in', ['unavailable', 'unknown', 'none', '']) | list %}
+        {{ online | count }}/{{ roles | count }} online
       attributes:
-        total: 25
+        total: >
+          {{ states.sensor | selectattr('entity_id', 'search', '_thread_routing_role(_\d+)?$') | list | count }}
         online: >
-          {% set roles = [
-            'sensor.master_bedroom_air_quality_monitor_thread_routing_role',
-            'sensor.office_air_quality_monitor_thread_routing_role',
-            'sensor.entrance_front_door_lock_thread_routing_role',
-            'sensor.office_button_thread_routing_role',
-            'sensor.master_bedroom_button_thread_routing_role',
-            'sensor.living_room_u_lights_thread_routing_role',
-            'sensor.gaming_room_light_thread_routing_role',
-            'sensor.master_bedroom_plug_thread_routing_role',
-            'sensor.living_room_u_hallway_plug_thread_routing_role',
-            'sensor.office_mini_fridge_plug_thread_routing_role',
-            'sensor.garage_mini_freezer_plug_thread_routing_role',
-            'sensor.office_lamp_thread_routing_role',
-            'sensor.kitchen_water_leak_thread_routing_role',
-            'sensor.master_washroom_water_leak_thread_routing_role',
-            'sensor.guest_washroom_u_water_leak_thread_routing_role',
-            'sensor.office_powder_room_water_leak_thread_routing_role',
-            'sensor.guest_washroom_l_water_leak_thread_routing_role',
-            'sensor.living_room_g_kitchen_sink_leak_thread_routing_role',
-            'sensor.living_room_u_myggbett_door_window_sensor_thread_routing_role',
-            'sensor.gaming_room_lwr02_thread_routing_role',
-            'sensor.living_room_u_lwr02_thread_routing_role',
-            'sensor.living_room_g_suite_door_thread_routing_role',
-            'sensor.garage_entrance_door_thread_routing_role',
-            'sensor.entrance_front_door_thread_routing_role',
-            'sensor.office_ms01_light_thread_routing_role'
-          ] %}
-          {{ roles | reject('is_state', 'unavailable') | reject('is_state', 'unknown') | list | count }}
+          {{ states.sensor | selectattr('entity_id', 'search', '_thread_routing_role(_\d+)?$') | rejectattr('state', 'in', ['unavailable', 'unknown', 'none', '']) | list | count }}
         routers: >
-          {% set roles = [
-            'sensor.master_bedroom_air_quality_monitor_thread_routing_role',
-            'sensor.office_air_quality_monitor_thread_routing_role',
-            'sensor.entrance_front_door_lock_thread_routing_role',
-            'sensor.office_button_thread_routing_role',
-            'sensor.master_bedroom_button_thread_routing_role',
-            'sensor.living_room_u_lights_thread_routing_role',
-            'sensor.gaming_room_light_thread_routing_role',
-            'sensor.master_bedroom_plug_thread_routing_role',
-            'sensor.living_room_u_hallway_plug_thread_routing_role',
-            'sensor.office_mini_fridge_plug_thread_routing_role',
-            'sensor.garage_mini_freezer_plug_thread_routing_role',
-            'sensor.office_lamp_thread_routing_role',
-            'sensor.kitchen_water_leak_thread_routing_role',
-            'sensor.master_washroom_water_leak_thread_routing_role',
-            'sensor.guest_washroom_u_water_leak_thread_routing_role',
-            'sensor.office_powder_room_water_leak_thread_routing_role',
-            'sensor.guest_washroom_l_water_leak_thread_routing_role',
-            'sensor.living_room_g_kitchen_sink_leak_thread_routing_role',
-            'sensor.living_room_u_myggbett_door_window_sensor_thread_routing_role',
-            'sensor.gaming_room_lwr02_thread_routing_role',
-            'sensor.living_room_u_lwr02_thread_routing_role',
-            'sensor.living_room_g_suite_door_thread_routing_role',
-            'sensor.garage_entrance_door_thread_routing_role',
-            'sensor.entrance_front_door_thread_routing_role',
-            'sensor.office_ms01_light_thread_routing_role'
-          ] %}
-          {{ roles | select('is_state', ['router', 'leader']) | list | count }}
+          {{ states.sensor | selectattr('entity_id', 'search', '_thread_routing_role(_\d+)?$') | selectattr('state', 'in', ['router', 'leader']) | list | count }}
         offline_devices: >
-          {% set roles = [
-            'sensor.master_bedroom_air_quality_monitor_thread_routing_role',
-            'sensor.office_air_quality_monitor_thread_routing_role',
-            'sensor.entrance_front_door_lock_thread_routing_role',
-            'sensor.office_button_thread_routing_role',
-            'sensor.master_bedroom_button_thread_routing_role',
-            'sensor.living_room_u_lights_thread_routing_role',
-            'sensor.gaming_room_light_thread_routing_role',
-            'sensor.master_bedroom_plug_thread_routing_role',
-            'sensor.living_room_u_hallway_plug_thread_routing_role',
-            'sensor.office_mini_fridge_plug_thread_routing_role',
-            'sensor.garage_mini_freezer_plug_thread_routing_role',
-            'sensor.office_lamp_thread_routing_role',
-            'sensor.kitchen_water_leak_thread_routing_role',
-            'sensor.master_washroom_water_leak_thread_routing_role',
-            'sensor.guest_washroom_u_water_leak_thread_routing_role',
-            'sensor.office_powder_room_water_leak_thread_routing_role',
-            'sensor.guest_washroom_l_water_leak_thread_routing_role',
-            'sensor.living_room_g_kitchen_sink_leak_thread_routing_role',
-            'sensor.living_room_u_myggbett_door_window_sensor_thread_routing_role',
-            'sensor.gaming_room_lwr02_thread_routing_role',
-            'sensor.living_room_u_lwr02_thread_routing_role',
-            'sensor.living_room_g_suite_door_thread_routing_role',
-            'sensor.garage_entrance_door_thread_routing_role',
-            'sensor.entrance_front_door_thread_routing_role',
-            'sensor.office_ms01_light_thread_routing_role'
-          ] %}
+          {% set roles = states.sensor | selectattr('entity_id', 'search', '_thread_routing_role(_\d+)?$') | list %}
           {% set ns = namespace(off=[]) %}
-          {% for eid in roles %}
-            {% if states(eid) in ['unavailable', 'unknown', 'none'] %}
-              {% set ns.off = ns.off + [device_attr(eid, 'name_by_user') or device_attr(eid, 'name') or eid] %}
+          {% for s in roles %}
+            {% if s.state in ['unavailable', 'unknown', 'none'] %}
+              {% set ns.off = ns.off + [device_attr(s.entity_id, 'name_by_user') or device_attr(s.entity_id, 'name') or s.attributes.friendly_name or s.entity_id] %}
             {% endif %}
           {% endfor %}
           {{ ns.off }}

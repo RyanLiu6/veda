@@ -1,22 +1,32 @@
-- url: /uix/uix.js?v=10.0.0
+- url: /uix/uix.js?v=10.1.0
   id: cd7ac7fc58ee46a695dfb1370596c1bd
-- url: /local/community/thread-mesh/thread-mesh-card.js?v=1.1.0
+- url: /local/community/thread-mesh/thread-mesh-card.js?v=1.11.3
   id: thread_mesh_card_v107
-- url: /local/community/outlined/outlined-weather-card.js?v=3.0.1
+- url: /local/community/outlined/outlined-weather-card.js?v=3.0.2
   id: outlined_weather_card_v1
-- url: /local/community/outlined/outlined-energy-card.js?v=3.0.1
+- url: /local/community/outlined/outlined-energy-card.js?v=3.0.3
   id: outlined_energy_card_v1
-- url: /local/community/non-thread-devices/non-thread-devices-card.js?v=1.4.1
+- url: /local/community/non-thread-devices/non-thread-devices-card.js?v=1.17.1
   id: non_thread_devices_card_v100
 - url: /webrtc/webrtc-camera.js?v=b778b6f8
   id: 4bab56aed68648c69771bc866d45e055
-- url: /dreame_vacuum/frontend.js?v=d6c6f7e8e76748114c63704ac3de1008
-  id: 6af16f644cda49b9868cfe4e4bf354c8
-- url: /local/community/homekit-room/homekit-room-card.js?v=2.3.4
+- url: /local/community/homekit-room/homekit-room-card.js?v=2.14.0
   id: 4190921406434f35a41b8b77b7224833
-- url: /local/community/homekit-room/homekit-extra-cards.js?v=1.3.2
+- url: /local/community/activity/activity-history-card.js?v=2.5.4
+  id: homekit_activity_card_v1
+- url: /local/community/homekit-room/homekit-extra-cards.js?v=1.9.0
   id: a721ff83428d4cc6a5b520488b0d8d46
-- url: /local/community/origami-weather/origami-weather.js?v=3
+- url: /local/community/origami-weather/origami-weather.js?v=4
   id: 0d05ddb51ffd4e71845fb10d48828f62
 - url: /local/community/origami-vacuum/origami-vacuum-card.js?v=2.1.0
   id: f87c43f8e2cd4a549e2fd8e3a75fdbfc
+- url: /local/community/security-overview/security-overview-card.js?v=2.4.2
+  id: 0e04b133d9e0482382170fafe6d31837
+- url: /dreame_vacuum/frontend.js?v=d6c6f7e8e7674811581dc04df0cb0c7d
+  id: 8a8a2d8899664c619e3ff0f2e8b9f34c
+- url: /local/glass-cards/glass-cards-loader.js
+  id: glass_cards_loader
+- url: /local/community/alarmo/alarmo-cards.js?v=1.0.2
+  id: alarmo_cards_v1
+- url: /local/community/batteries/batteries-overview-card.js?v=1.2.1
+  id: 42c95a05f001402c90e737d64d372429

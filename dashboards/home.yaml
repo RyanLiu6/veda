@@ -61,18 +61,6 @@ views:
     cards:
     - type: custom:homekit-board-card
       sections:
-      - title: Lights · Upper
-        icon: mdi:home-floor-2
-        layout: tile-grid
-        include:
-        - domain: light
-          floor_id: upstairs
-          options:
-            kind: light
-        exclude:
-        - light.garage_garage_door_opener_garage_light
-        - light.office_rt_be92u_led
-        sort: true
       - title: Lights · Ground
         icon: mdi:home-floor-1
         layout: tile-grid
@@ -82,57 +70,40 @@ views:
           options:
             kind: light
         exclude:
-        - light.garage_garage_door_opener_garage_light
+        - light.garage_light
         - light.office_rt_be92u_led
         sort: true
-      - title: Security · Upper
+        group_by: area
+      - title: Lights · Upper
         icon: mdi:home-floor-2
         layout: tile-grid
-        navigation_path: /dashboard-security/alarm
         include:
-        - domain: binary_sensor
-          attributes:
-            device_class:
-            - door
-            - window
+        - domain: light
           floor_id: upstairs
           options:
-            kind: binary
-        - entity_id: lock.entrance_front_door_lock
-          floor_id: upstairs
-          options:
-            kind: lock
-            name: Front Door Lock
-        - entity_id: cover.garage_garage_door_opener_garage_door
-          floor_id: upstairs
-          options:
-            kind: cover
-            name: Garage Door
+            kind: light
+        exclude:
+        - light.garage_light
+        - light.office_rt_be92u_led
         sort: true
-      - title: Security · Ground
-        icon: mdi:home-floor-1
+        group_by: area
+      - title: Security
+        icon: mdi:shield-home
         layout: tile-grid
-        navigation_path: /dashboard-security/alarm
-        include:
-        - domain: binary_sensor
-          attributes:
-            device_class:
-            - door
-            - window
-          floor_id: downstairs
-          options:
-            kind: binary
-        - entity_id: lock.entrance_front_door_lock
-          floor_id: downstairs
-          options:
-            kind: lock
-            name: Front Door Lock
-        - entity_id: cover.garage_garage_door_opener_garage_door
-          floor_id: downstairs
-          options:
-            kind: cover
-            name: Garage Door
-        sort: true
+        navigation_path: /dashboard-security/overview
+        entities:
+        - entity: binary_sensor.entrance_front_door
+          kind: binary
+          name: Front Door
+          icon: mdi:door-closed
+        - entity: lock.entrance_front_door_lock
+          kind: lock
+          name: Front Door Lock
+          icon: mdi:door-closed-lock
+        - entity: cover.garage_garage_door_opener_garage_door
+          kind: cover
+          name: Garage Door
+          icon: mdi:garage
       grid_options:
         columns: 12
   - type: grid
@@ -1339,10 +1310,36 @@ views:
       sun_entity: sun.sun
       grid_options:
         columns: 12
+    - type: heading
+      heading: Air Quality
+      heading_style: subtitle
+      icon: mdi:air-filter
+      grid_options: {}
+    - type: custom:outlined-weather-card
+      air_only: true
+      grid_options:
+        columns: 12
   - type: grid
     cards:
     - type: custom:homekit-board-card
       sections:
+      - title: MYSA · Ground
+        icon: mdi:home-floor-1
+        layout: climate-grid
+        sort: true
+        entities:
+        - entity: climate.entrance_hallway_mysa_bb_v2_thermostat
+          kind: climate
+          name: Entrance
+          icon: mdi:fire
+        - entity: climate.guest_bedroom_g_mysa_bb_v1_thermostat
+          kind: climate
+          name: Guest Bedroom [G]
+          icon: mdi:fire
+        - entity: climate.office_mysa_v3_thermostat
+          kind: climate
+          name: Office
+          icon: mdi:fire
       - title: MYSA · Upper
         icon: mdi:home-floor-2
         layout: climate-grid
@@ -1364,29 +1361,21 @@ views:
           kind: climate
           name: Master Washroom
           icon: mdi:fire
-      - title: MYSA · Ground
-        icon: mdi:home-floor-1
-        layout: climate-grid
-        sort: true
-        entities:
-        - entity: climate.entrance_hallway_mysa_bb_v2_thermostat
-          kind: climate
-          name: Entrance
-          icon: mdi:fire
-        - entity: climate.guest_bedroom_g_mysa_bb_v1_thermostat
-          kind: climate
-          name: Guest Bedroom [G]
-          icon: mdi:fire
-        - entity: climate.office_mysa_v3_thermostat
-          kind: climate
-          name: Office
-          icon: mdi:fire
       grid_options:
         columns: 12
   - type: grid
     cards:
     - type: custom:homekit-board-card
       sections:
+      - title: A/C · Ground
+        icon: mdi:home-floor-1
+        layout: climate-grid
+        sort: true
+        entities:
+        - entity: climate.office_office_mwhma06c2as1_air_conditioner
+          kind: climate
+          name: Office
+          icon: mdi:snowflake
       - title: A/C · Upper
         icon: mdi:home-floor-2
         layout: climate-grid
@@ -1404,24 +1393,6 @@ views:
           kind: climate
           name: Master Bedroom
           icon: mdi:snowflake
-      - title: A/C · Ground
-        icon: mdi:home-floor-1
-        layout: climate-grid
-        sort: true
-        entities:
-        - entity: climate.office_office_mwhma06c2as1_air_conditioner
-          kind: climate
-          name: Office
-          icon: mdi:snowflake
-      grid_options:
-        columns: 12
-    - type: heading
-      heading: Air Quality
-      heading_style: subtitle
-      icon: mdi:air-filter
-      grid_options: {}
-    - type: custom:outlined-weather-card
-      air_only: true
       grid_options:
         columns: 12
 - type: sections
@@ -1531,7 +1502,7 @@ views:
           kind: light
           name: Living Room
           icon: mdi:sofa
-        - entity: light.office_ms01_light
+        - entity: light.office_lights
           kind: light
           name: Office
           icon: mdi:desk-lamp
@@ -1539,7 +1510,7 @@ views:
           kind: light
           name: Office Lamp
           icon: mdi:lamp
-        - entity: light.gaming_room_ms01_light
+        - entity: light.gaming_room_lights
           kind: light
           name: Gaming Room
           icon: mdi:controller
@@ -1757,7 +1728,7 @@ views:
     column_span: 2
 - type: sections
   max_columns: 2
-  title: Guest Washroom [L]
+  title: Guest Washroom [G]
   path: room-guest-washroom-l
   icon: mdi:toilet
   subview: true

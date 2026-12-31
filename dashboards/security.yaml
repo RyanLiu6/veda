@@ -1,4 +1,47 @@
 views:
+- type: sections
+  max_columns: 3
+  title: Security Overview
+  path: overview
+  icon: mdi:shield-home
+  sections:
+  - type: grid
+    column_span: 3
+    cards:
+    - type: custom:security-overview-card
+      title: Security Overview
+      subtitle: Contacts, water leaks, and access devices
+      grid_options:
+        columns: 36
+- type: sections
+  max_columns: 2
+  title: Cameras
+  path: camera
+  icon: mdi:cctv
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Cameras
+      heading_style: title
+      icon: mdi:cctv
+      grid_options:
+        columns: 24
+    - type: custom:homekit-camera-card
+      cameras:
+      - entity: camera.entrance_front_doorbell
+        name: Entrance Front Doorbell
+        aspect_ratio: '3:4'
+        featured: true
+      - entity: camera.living_room_u_upper_living_room
+        name: Upper Living Room
+        aspect_ratio: '16:9'
+      - entity: camera.living_room_g_lower_living_room
+        name: Lower Living Room
+        aspect_ratio: '16:9'
+      grid_options:
+        columns: 24
+    column_span: 2
 - type: panel
   title: Map
   path: map
@@ -27,7 +70,7 @@ views:
         entities:
         - entity: sensor.tesla_trip
           name: Tesla
-        aspect_ratio: '32:9'
+        aspect_ratio: '21:9'
         default_zoom: 14
         hours_to_show: 24
         theme_mode: auto
@@ -71,179 +114,3 @@ views:
           format: state
           name: Tesla Status
           icon: mdi:car-electric
-- type: sections
-  max_columns: 2
-  title: Cameras
-  path: camera
-  icon: mdi:cctv
-  sections:
-  - type: grid
-    cards:
-    - type: heading
-      heading: Cameras
-      heading_style: title
-      icon: mdi:cctv
-      grid_options:
-        columns: 24
-    - type: custom:homekit-camera-card
-      cameras:
-      - entity: camera.entrance_front_doorbell
-        name: Entrance Front Doorbell
-        aspect_ratio: '3:4'
-        featured: true
-      - entity: camera.living_room_u_upper_living_room
-        name: Upper Living Room
-        aspect_ratio: '16:9'
-      - entity: camera.living_room_g_lower_living_room
-        name: Lower Living Room
-        aspect_ratio: '16:9'
-      grid_options:
-        columns: 24
-    column_span: 2
-- type: sections
-  max_columns: 3
-  title: Alarm
-  path: alarm
-  icon: mdi:shield-home
-  sections:
-  - type: grid
-    cards:
-    - type: heading
-      heading: Alarm Control
-      heading_style: title
-      icon: mdi:shield-home
-      grid_options:
-        columns: 12
-    - type: custom:homekit-alarm-card
-      entity: alarm_control_panel.home
-      name: Home Alarm
-      arm_modes:
-      - arm_night
-      status_entity: sensor.alarmo_configured_sensors
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: custom:homekit-board-card
-      sections:
-      - title: Water Leak Sensors · Upper
-        icon: mdi:home-floor-2
-        layout: status-grid
-        sort: true
-        include:
-        - domain: binary_sensor
-          attributes:
-            device_class: moisture
-          floor_id: upstairs
-          options:
-            kind: binary
-      - title: Water Leak Sensors · Ground
-        icon: mdi:home-floor-1
-        layout: status-grid
-        sort: true
-        include:
-        - domain: binary_sensor
-          attributes:
-            device_class: moisture
-          floor_id: downstairs
-          options:
-            kind: binary
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: custom:homekit-board-card
-      sections:
-      - title: Access
-        icon: mdi:lock
-        layout: tile-grid
-        entities:
-        - entity: lock.entrance_front_door_lock
-          kind: lock
-          name: Front Door
-          icon: mdi:door-closed-lock
-        - entity: lock.garage_garage_door_opener_lock
-          kind: lock
-          name: GDO blaQ Lock
-          icon: mdi:garage-lock
-        - entity: cover.garage_garage_door_opener_garage_door
-          kind: cover
-          name: Garage Door
-          icon: mdi:garage
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: custom:homekit-board-card
-      sections:
-      - title: Automations
-        icon: mdi:robot
-        layout: tile-grid
-        entities:
-        - entity: input_boolean.vacation_mode
-          kind: toggle
-          name: Vacation Mode
-          icon: mdi:airplane
-        - entity: automation.alarm_auto_disarm_at_7_00_am
-          kind: toggle
-          icon: mdi:robot
-        - entity: automation.alarm_lock_control_discord_log
-          kind: toggle
-          icon: mdi:robot
-        - entity: automation.alarm_sensor_activity_discord_log_fine_tuning
-          kind: toggle
-          icon: mdi:robot
-        - navigation_path: /alarmo
-          name: Alarmo Settings
-          icon: mdi:cog-outline
-          action_label: Open
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: custom:homekit-board-card
-      sections:
-      - title: Sensors · Upper
-        icon: mdi:home-floor-2
-        layout: status-grid
-        sort: true
-        include:
-        - domain: binary_sensor
-          attributes:
-            device_class:
-            - door
-            - window
-          floor_id: upstairs
-          options:
-            kind: binary
-      - title: Sensors · Ground
-        icon: mdi:home-floor-1
-        layout: status-grid
-        sort: true
-        include:
-        - domain: binary_sensor
-          attributes:
-            device_class:
-            - door
-            - window
-          floor_id: downstairs
-          options:
-            kind: binary
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: heading
-      heading: Recent Activity
-      heading_style: title
-      icon: mdi:history
-      grid_options: {}
-    - type: logbook
-      target:
-        entity_id:
-        - alarm_control_panel.home
-        - lock.entrance_front_door_lock
-        - lock.garage_garage_door_opener_lock
-      hours_to_show: 24
-      grid_options:
-        columns: 12
