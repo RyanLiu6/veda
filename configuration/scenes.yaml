@@ -1,0 +1,41 @@
+# YAML scenes use explicit entity IDs. Mysa thermostats are intentionally
+# omitted so activating a scene never changes an existing Mysa state; add new
+# lights or Midea air conditioners here when they are introduced.
+- id: bedtime
+  name: Bedtime
+  icon: mdi:bed
+  entities:
+    light.gaming_room_lights: "off"
+    light.garage_light: "off"
+    light.living_room_u_dining_room_lights: "off"
+    light.living_room_u_lights: "off"
+    light.master_bedroom_ceiling_lights: "off"
+    light.office_lamp: "off"
+    light.office_lights: "off"
+    light.office_rt_be92u_led: "off"
+    light.upper_living_room_buffet_lights: "off"
+    light.upper_living_room_island_lights: "off"
+    climate.gaming_room_gaming_room_mwhma06c2as1_air_conditioner: "off"
+    climate.living_room_u_living_room_mwhma18c2as1_air_conditioner: "off"
+    climate.office_office_mwhma06c2as1_air_conditioner: "off"
+    climate.master_bedroom_master_bedroom_mwhma06c2as1_air_conditioner:
+      state: heat
+      temperature: 24
+- id: leaving_home
+  name: Leaving Home
+  icon: mdi:home-export-outline
+  entities:
+    light.gaming_room_lights: "off"
+    light.garage_light: "off"
+    light.living_room_u_dining_room_lights: "off"
+    light.living_room_u_lights: "off"
+    light.master_bedroom_ceiling_lights: "off"
+    light.office_lamp: "off"
+    light.office_lights: "off"
+    light.office_rt_be92u_led: "off"
+    light.upper_living_room_buffet_lights: "off"
+    light.upper_living_room_island_lights: "off"
+    climate.gaming_room_gaming_room_mwhma06c2as1_air_conditioner: "off"
+    climate.living_room_u_living_room_mwhma18c2as1_air_conditioner: "off"
+    climate.master_bedroom_master_bedroom_mwhma06c2as1_air_conditioner: "off"
+    climate.office_office_mwhma06c2as1_air_conditioner: "off"

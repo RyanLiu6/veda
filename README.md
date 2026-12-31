@@ -28,31 +28,45 @@ Assistant and can commit/push the current branch. Copy cards into
 ```
 cards/
   README.md                        card inventory and resource wiring
+  batteries/                       floor/room grouped battery and smart plug overview
   homekit-room/                    HomeKit room/board and companion cards
-  non-thread-devices/              floor/type-grouped non-Thread device grid
+  non-thread-devices/              floor/room grouped non-Thread device panels
+  shared/                          shared display-label loader
+  activity/                        per-room activity timeline and history card
+  alarmo/                          Alarmo control/configuration + E1001 e-paper cards
   outlined/                        outlined energy and weather cards
   origami-vacuum/                  Dreame vacuum dashboard card
   thread-mesh/                     interactive Thread mesh card
 dashboards/
   README.md                        dashboard/view map
-  home.yaml, security.yaml, energy.yaml, system-monitoring.yaml, vacuum.yaml
+  home.yaml, security.yaml, energy.yaml, system-monitoring.yaml, vacuum.yaml,
+  activity.yaml                    dashboard snapshots
   resources.yaml                   resource entries required by the dashboards
 automations/
   README.md                        automation behavior and safety notes
   automations.yaml                 sanitized automation config
 configuration/
   README.md                        helper/template/script configuration notes
-  helpers.yaml                     input_boolean helpers and vacation light groups
+  helpers.yaml                     input_boolean helpers, light/group helpers
   snippets.yaml                    includes, frontend, HomeKit, command_line, rest
   templates.yaml                   template sensors used by dashboards/automations
   mqtt.yaml                        TeslaMate MQTT sensor definitions
   scripts.yaml                     thermostat_step script
+  scenes.yaml                      Bedtime and Leaving Home scenes
   tapo_cameras.example.json        private camera inventory template
   secrets.example.yaml             required secret keys with placeholders
 scripts/
   README.md                        runtime helper scripts
   alarmo_sensors.py                exposes Alarmo's enabled sensor list
+  display_labels.py                generates room-context display labels from HA registries
   sync_tapo_time.py                ONVIF Tapo clock sync (external inventory)
+  thread_mesh.py                   OpenThread topology + offline HA Thread devices
+themes/
+  glass.yaml                       Glass Day / Glass Night day-night theme pair
+  e1001.yaml                       High-contrast monochrome theme for the E1001
+ patches/
+  origami-weather-timezone.patch   local timezone fix for external Origami Weather
+  keyframe-lights-hidden-entities.patch  keep hidden lights out of Keyframe Lights
 tests/
   README.md                        test coverage and commands
   test_sync_from_ha.py             sync, sanitization, and snapshot tests
@@ -90,7 +104,7 @@ in `~/.config/veda-sync/sanitize.yaml` (shape shown in the script docstring:
 `replacements` and `forbidden_literals`). Never commit that file.
 
 The sync covers dashboards/resources, whitelisted card JS, automations,
-templates, MQTT/scripts helpers, `scripts/*.py`, and
+templates, scenes, MQTT/scripts helpers, `scripts/*.py`, and
 `configuration/helpers.yaml`. Static reference files (`configuration/snippets.yaml`,
 `configuration/secrets.example.yaml`, `configuration/tapo_cameras.example.json`,
 README/CREDITS) are intentionally maintained manually.
@@ -100,14 +114,23 @@ README/CREDITS) are intentionally maintained manually.
 | Dashboard file | HA dashboard | Views |
 |---|---|---|
 | `dashboards/home.yaml` | Home | `overview`, `rooms`, `home-3d`, `climate`, `modes`, plus 14 room subviews |
-| `dashboards/security.yaml` | Security | `map`, `camera`, `alarm` |
+| `dashboards/security.yaml` | Security | `overview`, `camera`, `map` |
 | `dashboards/energy.yaml` | Energy | `energy`, `batteries` |
 | `dashboards/system-monitoring.yaml` | System (`system-monitoring`) | `mesh`, `non-thread-devices`, `havm` |
 | `dashboards/vacuum.yaml` | Vacuum | `first-floor`, `second-floor` |
+| `dashboards/activity.yaml` | Activity (`dashboard-activity`) | `overview` (per-room activity timeline + history) |
+| `dashboards/alarm.yaml` | Alarm (`/alarm`, sidebar after System) | `control` (Alarmo control/config), `e1001` (Seeed E1001 e-paper display) |
 
 All views are designed for a 14" laptop, a 27" monitor, and 6–7" phones.
-The sanitized Security `map` view keeps the Tesla trip/battery/status cards and
-map card but removes the person tiles and personal device trackers.
+The sidebar order is Home, Security, Vacuum, Energy, Activity, System, Alarm.
+The Alarm dashboard is available at `/alarm`; its `e1001` view is sized for the
+Seeed reTerminal E1001 800x480 screenshot workflow. The legacy `/alarmo` panel
+is hidden and its
+old custom styling has been removed. The sanitized Security `map` view keeps
+the Tesla trip/battery/status cards and map card but removes the person tiles
+and personal device trackers. The built-in History and Activity (Logbook)
+sidebar panels are hidden; use the Activity dashboard or the history button on
+any room/device tile instead.
 
 See `dashboards/README.md` for view details and `cards/README.md` for card
 dependencies.
@@ -121,10 +144,10 @@ dependencies.
    `/config/scripts/tapo_cameras.json` (mode `0600`) and fill in cameras/secret
    keys/timezone. Values are `user_secret`/`pass_secret` names from
    `secrets.yaml`, never literal credentials.
-4. Merge `configuration/helpers.yaml` (`input_boolean` + `group`) and the keys
-   in `configuration/snippets.yaml` into `/config/configuration.yaml`.
-   `configuration/templates.yaml`, `mqtt.yaml`, and `scripts.yaml` are
-   complete `!include` targets.
+4. Merge `configuration/helpers.yaml` (`input_boolean`, `group`, and `light`)
+   and the keys in `configuration/snippets.yaml` into `/config/configuration.yaml`.
+   `configuration/templates.yaml`, `scenes.yaml`, `mqtt.yaml`, and `scripts.yaml`
+   are complete `!include` targets.
 5. Copy `configuration/secrets.example.yaml` to `/config/secrets.yaml` and
    replace the placeholders. Never commit the populated file.
 6. Merge `automations/automations.yaml` into `/config/automations.yaml`, then

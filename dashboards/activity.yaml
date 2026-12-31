@@ -1,0 +1,15 @@
+views:
+- type: sections
+  max_columns: 3
+  title: Activity
+  path: overview
+  icon: mdi:timeline-clock-outline
+  sections:
+  - type: grid
+    column_span: 3
+    cards:
+    - type: custom:homekit-activity-card
+      title: Activity
+      default_range: 1d
+      grid_options:
+        columns: 48

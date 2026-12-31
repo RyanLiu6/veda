@@ -1,0 +1,28 @@
+views:
+- type: sections
+  max_columns: 2
+  title: Alarmo
+  path: control
+  icon: mdi:shield-home
+  sections:
+  - type: grid
+    column_span: 2
+    cards:
+    - type: custom:alarmo-manager-card
+      entity: alarm_control_panel.home
+      status_entity: sensor.alarmo_configured_sensors
+      automations:
+      - input_boolean.vacation_mode
+      - automation.alarm_auto_disarm_at_7_00_am
+      - automation.alarm_lock_control_discord_log
+      - automation.alarm_sensor_activity_discord_log_fine_tuning
+      grid_options:
+        columns: 48
+- type: panel
+  title: E1001 Display
+  path: e1001
+  icon: mdi:tablet-dashboard
+  cards:
+  - type: custom:alarm-eink-card
+    entity: alarm_control_panel.home
+    status_entity: sensor.alarmo_configured_sensors

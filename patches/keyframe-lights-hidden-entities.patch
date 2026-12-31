@@ -1,0 +1,20 @@
+--- a/custom_components/keyframe_lights/websocket_api.py
++++ b/custom_components/keyframe_lights/websocket_api.py
+@@ -109,7 +109,7 @@
+ @websocket_api.require_admin
+ @callback
+ def ws_lights(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+-    """Every light.* entity except our own Group Lights."""
++    """Every visible light.* entity except our own Group Lights."""
+     if (runtime := _get_runtime(hass, connection, msg)) is None:
+         return
+     registry = er.async_get(hass)
+@@ -119,7 +119,7 @@
+     lights = []
+     for state in sorted(hass.states.async_all("light"), key=lambda s: s.entity_id):
+         entry = registry.async_get(state.entity_id)
+-        if entry is not None and entry.platform == DOMAIN:
++        if entry is not None and (entry.platform == DOMAIN or entry.hidden_by):
+             continue
+         lights.append(
+             {

@@ -14,10 +14,10 @@ views:
       energy_entities:
       - entity: sensor.master_bedroom_plug_energy
         name: MB Plug
-      - entity: sensor.living_room_u_hallway_plug_energy
-        name: Hallway Plug
-      - entity: sensor.office_mini_fridge_plug_energy
-        name: Mini Fridge
+      - entity: sensor.upper_living_room_buffet_lights_energy
+        name: Buffet Lights
+      - entity: sensor.upper_living_room_island_lights_energy
+        name: Island Lights
       - entity: sensor.garage_mini_freezer_plug_energy
         name: Mini Freezer
       - entity: sensor.office_mysa_v3_thermostat_energy
@@ -46,10 +46,10 @@ views:
       energy_entities:
       - entity: sensor.master_bedroom_plug_energy
         name: MB Plug
-      - entity: sensor.living_room_u_hallway_plug_energy
-        name: Hallway Plug
-      - entity: sensor.office_mini_fridge_plug_energy
-        name: Mini Fridge
+      - entity: sensor.upper_living_room_buffet_lights_energy
+        name: Buffet Lights
+      - entity: sensor.upper_living_room_island_lights_energy
+        name: Island Lights
       - entity: sensor.garage_mini_freezer_plug_energy
         name: Mini Freezer
       - entity: sensor.office_mysa_v3_thermostat_energy
@@ -77,82 +77,17 @@ views:
   icon: mdi:battery-charging
   sections:
   - type: grid
+    column_span: 3
     cards:
-    - type: custom:homekit-board-card
-      sections:
-      - title: Batteries · Upper
-        icon: mdi:home-floor-2
-        layout: metric-grid
-        include:
-        - domain: sensor
-          attributes:
-            device_class: battery
-          floor_id: upstairs
-          options:
-            kind: metric
-            metric: battery
-            thresholds:
-            - below: 25
-              tone: bad
-            - below: 50
-              tone: orange
-            - below: 75
-              tone: yellow
-        exclude:
-        - entity_id: '*pixel*'
-        - entity_id: '*iphone*'
-        - entity_id: '*phone*'
-        sort: state
-      - title: Batteries · Ground
-        icon: mdi:home-floor-1
-        layout: metric-grid
-        include:
-        - domain: sensor
-          attributes:
-            device_class: battery
-          floor_id: downstairs
-          options:
-            kind: metric
-            metric: battery
-            thresholds:
-            - below: 25
-              tone: bad
-            - below: 50
-              tone: orange
-            - below: 75
-              tone: yellow
-        exclude:
-        - entity_id: '*pixel*'
-        - entity_id: '*iphone*'
-        - entity_id: '*phone*'
-        sort: state
+    - type: custom:batteries-overview-card
+      title: Batteries & Plugs
+      subtitle: Battery levels and smart plugs by room
+      plugs:
+      - switch.upper_living_room_island_lights
+      - switch.upper_living_room_buffet_lights
+      exclude:
+      - '*pixel*'
+      - '*iphone*'
+      - '*phone*'
       grid_options:
-        columns: 24
-    column_span: 2
-  - type: grid
-    cards:
-    - type: custom:homekit-board-card
-      sections:
-      - title: Smart Plugs · Upper
-        icon: mdi:home-floor-2
-        layout: tile-grid
-        include:
-        - domain: switch
-          entity_id: '*plug*'
-          floor_id: upstairs
-          options:
-            kind: outlet
-        sort: true
-      - title: Smart Plugs · Ground
-        icon: mdi:home-floor-1
-        layout: tile-grid
-        include:
-        - domain: switch
-          entity_id: '*plug*'
-          floor_id: downstairs
-          options:
-            kind: outlet
-        sort: true
-      grid_options:
-        columns: 12
-    column_span: 1
+        columns: 36

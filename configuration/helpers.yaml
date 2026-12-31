@@ -13,33 +13,37 @@ input_boolean:
   tesla_away:
     name: Tesla Away
     icon: mdi:car-arrow-right
-  gaming_room_light_manual_off:
-    name: Gaming Room Light Manual Off
-    icon: mdi:hand-back-right
-  living_room_light_manual_off:
-    name: Living Room Light Manual Off
+  living_dining_lights_manual_off:
+    name: Living & Dining Lights Manual Off
     icon: mdi:hand-back-right
 group:
   vacation_lights:
     name: Vacation Lights
     entities:
     - light.living_room_u_lights
-    - light.office_ms01_light
+    - light.office_lights
     - light.office_lamp
-    - light.gaming_room_ms01_light
-  vacation_living_room_light:
-    name: Vacation Living Room Light
+    - light.gaming_room_lights
+  vacation_living_room_lights:
+    name: Vacation Living Room Lights
     entities:
     - light.living_room_u_lights
-  vacation_office_light:
-    name: Vacation Office Light
+  vacation_office_lights:
+    name: Vacation Office Lights
     entities:
-    - light.office_ms01_light
+    - light.office_lights
   vacation_office_lamp:
     name: Vacation Office Lamp
     entities:
     - light.office_lamp
-  vacation_gaming_light:
-    name: Vacation Gaming Light
+  vacation_gaming_lights:
+    name: Vacation Gaming Lights
     entities:
-    - light.gaming_room_ms01_light
+    - light.gaming_room_lights
+light:
+- platform: group
+  name: Living & Dining Lights
+  unique_id: living_dining_lights
+  entities:
+  - light.living_room_u_lights
+  - light.living_room_u_dining_room_lights

@@ -55,39 +55,47 @@ DASHBOARDS = {
     "dashboard_energy": "dashboards/energy.yaml",
     "dashboard_thread_mesh": "dashboards/system-monitoring.yaml",
     "dashboard_vacuum": "dashboards/vacuum.yaml",
+    "dashboard_activity": "dashboards/activity.yaml",
+    "dashboard_alarm": "dashboards/alarm.yaml",
 }
 
 CARDS = {
-    "www/community/homekit-room/homekit-room-card.js": (
-        "cards/homekit-room/homekit-room-card.js"
+    "www/community/shared/display-labels.js": "cards/shared/display-labels.js",
+    "www/community/batteries/batteries-overview-card.js": (
+        "cards/batteries/batteries-overview-card.js"
     ),
+    "www/community/homekit-room/homekit-room-card.js": ("cards/homekit-room/homekit-room-card.js"),
     "www/community/homekit-room/homekit-extra-cards.js": (
         "cards/homekit-room/homekit-extra-cards.js"
     ),
-    "www/community/thread-mesh/thread-mesh-card.js": (
-        "cards/thread-mesh/thread-mesh-card.js"
-    ),
+    "www/community/thread-mesh/thread-mesh-card.js": ("cards/thread-mesh/thread-mesh-card.js"),
     "www/community/non-thread-devices/non-thread-devices-card.js": (
         "cards/non-thread-devices/non-thread-devices-card.js"
     ),
-    "www/community/outlined/outlined-weather-card.js": (
-        "cards/outlined/outlined-weather-card.js"
+    "www/community/security-overview/security-overview-card.js": (
+        "cards/security-overview/security-overview-card.js"
     ),
-    "www/community/outlined/outlined-energy-card.js": (
-        "cards/outlined/outlined-energy-card.js"
-    ),
+    "www/community/activity/activity-history-card.js": ("cards/activity/activity-history-card.js"),
+    "www/community/alarmo/alarmo-cards.js": ("cards/alarmo/alarmo-cards.js"),
+    "www/community/outlined/outlined-weather-card.js": ("cards/outlined/outlined-weather-card.js"),
+    "www/community/outlined/outlined-energy-card.js": ("cards/outlined/outlined-energy-card.js"),
     "www/community/origami-vacuum/origami-vacuum-card.js": (
         "cards/origami-vacuum/origami-vacuum-card.js"
     ),
 }
 
 RAW_FILES = {
+    "scripts/display_labels.py": "scripts/display_labels.py",
     "mqtt.yaml": "configuration/mqtt.yaml",
     "scripts.yaml": "configuration/scripts.yaml",
     "templates.yaml": "configuration/templates.yaml",
+    "scenes.yaml": "configuration/scenes.yaml",
     "automations.yaml": "automations/automations.yaml",
     "scripts/alarmo_sensors.py": "scripts/alarmo_sensors.py",
     "scripts/sync_tapo_time.py": "scripts/sync_tapo_time.py",
+    "scripts/thread_mesh.py": "scripts/thread_mesh.py",
+    "themes/glass.yaml": "themes/glass.yaml",
+    "themes/e1001.yaml": "themes/e1001.yaml",
 }
 
 YAML_DUMP_KWARGS = {
@@ -109,15 +117,9 @@ IPV4_RE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 PERSON_ENTITY_RE = re.compile(r"\bperson\.[A-Za-z0-9_]+\b")
 DEVICE_TRACKER_RE = re.compile(r"\bdevice_tracker\.[A-Za-z0-9_]+\b")
-COORD_DISTANCE_RE = re.compile(
-    r"distance\(\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?"
-)
-NON_PLACEHOLDER_NOTIFY_RE = re.compile(
-    r"notify\.mobile_app_(?!phone_\d+\b)[A-Za-z0-9_]+"
-)
-TIMEZONE_RE = re.compile(
-    r"\b(?:America|Europe|Asia|Australia|Africa|Pacific)/[A-Za-z0-9_+-]+"
-)
+COORD_DISTANCE_RE = re.compile(r"distance\(\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?")
+NON_PLACEHOLDER_NOTIFY_RE = re.compile(r"notify\.mobile_app_(?!phone_\d+\b)[A-Za-z0-9_]+")
+TIMEZONE_RE = re.compile(r"\b(?:America|Europe|Asia|Australia|Africa|Pacific)/[A-Za-z0-9_+-]+")
 
 
 class HaLoader(yaml.SafeLoader):
@@ -169,13 +171,10 @@ def load_map(path: Path) -> tuple[dict[str, str], list[str]]:
     replacements = data.get("replacements") or {}
     forbidden = data.get("forbidden_literals") or []
     if not isinstance(replacements, dict) or not all(
-        isinstance(key, str) and isinstance(value, str)
-        for key, value in replacements.items()
+        isinstance(key, str) and isinstance(value, str) for key, value in replacements.items()
     ):
         raise ValueError("Sanitize map 'replacements' must map strings to strings")
-    if not isinstance(forbidden, list) or not all(
-        isinstance(item, str) for item in forbidden
-    ):
+    if not isinstance(forbidden, list) or not all(isinstance(item, str) for item in forbidden):
         raise ValueError("Sanitize map 'forbidden_literals' must be a list of strings")
     return dict(replacements), list(forbidden)
 
@@ -249,8 +248,7 @@ def sanitize_automations(
     return (
         "# Sanitized copy of the Nexus Home Assistant automations.\n"
         "# Notification targets, personal names, secrets, and gate coordinates are\n"
-        "# placeholders; see README.\n"
-        + text
+        "# placeholders; see README.\n" + text
     )
 
 
@@ -282,8 +280,7 @@ def sanitize_templates(
     text = coord_re.sub(replace_coord, text)
     return (
         "# Template sensors used by the Nexus dashboards and automations.\n"
-        "# Home coordinates are intentionally omitted; approach distance uses zone.home.\n"
-        + text
+        "# Home coordinates are intentionally omitted; approach distance uses zone.home.\n" + text
     )
 
 
@@ -296,16 +293,14 @@ def sanitize_camera_script(
     text = apply_replacements(raw, replacements)
     if 'CAMERAS_PATH = "/config/scripts/tapo_cameras.json"' not in text:
         raise ValueError(
-            'sync_tapo_time.py: expected CAMERAS_PATH='
-            '"/config/scripts/tapo_cameras.json"'
+            'sync_tapo_time.py: expected CAMERAS_PATH="/config/scripts/tapo_cameras.json"'
         )
     if re.search(r"(?m)^CAMERAS\s*=\s*\[", text):
         raise ValueError("sync_tapo_time.py: embedded camera inventory is not allowed")
     return (
         "# Sanitized copy of the Nexus Tapo ONVIF clock sync script.\n"
         "# Camera addresses and secret keys live in /config/scripts/tapo_cameras.json;\n"
-        "# see configuration/tapo_cameras.example.json and README.\n"
-        + text
+        "# see configuration/tapo_cameras.example.json and README.\n" + text
     )
 
 
@@ -382,11 +377,13 @@ def sanitize_helpers(raw_configuration: str) -> str:
         if not isinstance(value, dict):
             raise ValueError(f"configuration.yaml has no {key} mapping")
         result[key] = value
+    light = config.get("light")
+    if isinstance(light, list) and light:
+        result["light"] = light
     body = yaml.safe_dump(result, **YAML_DUMP_KWARGS)
     return (
         "# Helper entities used by automations/automations.yaml.\n"
-        "# Merge into /config/configuration.yaml (or replace this with a package).\n"
-        + body
+        "# Merge into /config/configuration.yaml (or replace this with a package).\n" + body
     )
 
 
@@ -430,15 +427,11 @@ def collect_outputs(
     for remote_path, repo_path in RAW_FILES.items():
         raw = run_ssh(ha_host, f"{HA_ROOT}/{remote_path}")
         if remote_path == "automations.yaml":
-            outputs[repo_path] = sanitize_automations(
-                raw, replacements, sensitive
-            )
+            outputs[repo_path] = sanitize_automations(raw, replacements, sensitive)
         elif remote_path == "templates.yaml":
             outputs[repo_path] = sanitize_templates(raw, replacements, sensitive)
         elif remote_path == "scripts/sync_tapo_time.py":
-            outputs[repo_path] = sanitize_camera_script(
-                raw, replacements, sensitive
-            )
+            outputs[repo_path] = sanitize_camera_script(raw, replacements, sensitive)
         else:
             outputs[repo_path] = raw
 
@@ -479,9 +472,7 @@ def privacy_guard(
         ]
         for label, pattern in patterns:
             for match in pattern.finditer(text):
-                if label == "non-documentation IPv4 address" and is_allowed_ip(
-                    match.group(0)
-                ):
+                if label == "non-documentation IPv4 address" and is_allowed_ip(match.group(0)):
                     continue
                 problems.append(f"{repo_path}: contains {label}")
     return problems
@@ -499,9 +490,7 @@ def git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProce
 def ensure_clean_repo(repo: Path) -> None:
     result = git(repo, "status", "--porcelain")
     if result.stdout.strip():
-        changed = ", ".join(
-            line[3:] for line in result.stdout.splitlines()[:5]
-        )
+        changed = ", ".join(line[3:] for line in result.stdout.splitlines()[:5])
         raise RuntimeError(
             "Veda worktree is not clean; commit/stash changes first "
             f"({changed}{'…' if len(result.stdout.splitlines()) > 5 else ''})"
@@ -583,8 +572,7 @@ def main() -> int:
     changed = [
         path
         for path, text in sorted(outputs.items())
-        if not (repo / path).exists()
-        or (repo / path).read_text(encoding="utf-8") != text
+        if not (repo / path).exists() or (repo / path).read_text(encoding="utf-8") != text
     ]
     if not changed:
         print("up to date; no changes")

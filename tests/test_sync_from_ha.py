@@ -234,7 +234,7 @@ def test_committed_dashboard_snapshots_have_expected_views_and_cards():
             "room-hobby-room",
             "room-guest-bedroom-u",
         },
-        "dashboards/security.yaml": {"map", "camera", "alarm"},
+        "dashboards/security.yaml": {"map", "camera", "overview"},
         "dashboards/energy.yaml": {"energy", "batteries"},
         "dashboards/system-monitoring.yaml": {
             "mesh",
@@ -242,6 +242,8 @@ def test_committed_dashboard_snapshots_have_expected_views_and_cards():
             "havm",
         },
         "dashboards/vacuum.yaml": {"first-floor", "second-floor"},
+        "dashboards/activity.yaml": {"overview"},
+        "dashboards/alarm.yaml": {"control", "e1001"},
     }
     for path, required in expected.items():
         config = _load_yaml(path)
@@ -250,33 +252,58 @@ def test_committed_dashboard_snapshots_have_expected_views_and_cards():
         text = (ROOT / path).read_text(encoding="utf-8")
         assert "person." not in text
         assert "device_tracker." not in text
+        if path == "dashboards/home.yaml":
+            assert "lights" not in views
+    security = _load_yaml("dashboards/security.yaml")
+    assert [view["path"] for view in security["views"]] == [
+        "overview",
+        "camera",
+        "map",
+    ]
+    assert security["views"][0]["title"] == "Security Overview"
+    overview_cards = [
+        card for section in security["views"][0]["sections"] for card in section.get("cards", [])
+    ]
+    assert any(card.get("type") == "custom:security-overview-card" for card in overview_cards)
+    alarm = _load_yaml("dashboards/alarm.yaml")
+    activity = _load_yaml("dashboards/activity.yaml")
+    activity_view = next(view for view in activity["views"] if view.get("path") == "overview")
+    assert activity_view["max_columns"] == 3
+    assert activity_view["sections"][0]["column_span"] == 3
+    assert [view["path"] for view in alarm["views"]] == ["control", "e1001"]
+    assert alarm["views"][0]["title"] == "Alarmo"
+    assert alarm["views"][1]["title"] == "E1001 Display"
+    managers = [
+        card for section in alarm["views"][0]["sections"] for card in section.get("cards", [])
+    ]
+    assert any(card.get("type") == "custom:alarmo-manager-card" for card in managers)
+    eink_cards = alarm["views"][1]["cards"]
+    assert any(card.get("type") == "custom:alarm-eink-card" for card in eink_cards)
 
 
 def test_committed_dashboards_group_lighting_energy_safety_and_climate_by_floor():
     expected = {
         "dashboards/home.yaml": [
-            "Lights · Upper",
             "Lights · Ground",
-            "Security · Upper",
-            "Security · Ground",
-            "MYSA · Upper",
+            "Lights · Upper",
             "MYSA · Ground",
-            "A/C · Upper",
+            "MYSA · Upper",
             "A/C · Ground",
-        ],
-        "dashboards/energy.yaml": [
-            "Batteries · Upper",
-            "Batteries · Ground",
-            "Smart Plugs · Upper",
-            "Smart Plugs · Ground",
+            "A/C · Upper",
         ],
         "dashboards/security.yaml": [
-            "Water Leak Sensors · Upper",
-            "Water Leak Sensors · Ground",
-            "Sensors · Upper",
-            "Sensors · Ground",
+            "Security Overview",
         ],
     }
+    energy = _load_yaml("dashboards/energy.yaml")
+    batteries = next(view for view in energy["views"] if view.get("path") == "batteries")
+    assert len(batteries["sections"]) == 1
+    assert batteries["sections"][0]["column_span"] == 3
+    battery_card = batteries["sections"][0]["cards"][0]
+    assert battery_card["type"] == "custom:batteries-overview-card"
+    assert battery_card["grid_options"]["columns"] == 36
+    assert "switch.upper_living_room_buffet_lights" in battery_card["plugs"]
+    assert "switch.upper_living_room_island_lights" in battery_card["plugs"]
     climate_expected = {
         "MYSA · Upper": [
             "Gaming Room",
@@ -291,14 +318,35 @@ def test_committed_dashboards_group_lighting_energy_safety_and_climate_by_floor(
     for path, ordered in expected.items():
         config = _load_yaml(path)
         nodes = list(_iter_dicts(config))
-        titles = [
-            node["title"]
-            for node in nodes
-            if isinstance(node.get("title"), str)
-        ]
+        titles = [node["title"] for node in nodes if isinstance(node.get("title"), str)]
         expected_set = set(ordered)
-        assert [title for title in titles if title in expected_set] == ordered
+        seen = list(dict.fromkeys(title for title in titles if title in expected_set))
+        assert seen == ordered
         assert "Batteries · Unassigned" not in titles
+        if path == "dashboards/home.yaml":
+            overview_view = next(view for view in config["views"] if view.get("path") == "overview")
+            overview_board = next(
+                card
+                for section in overview_view["sections"]
+                for card in section.get("cards", [])
+                if card.get("type") == "custom:homekit-board-card"
+                and any(sub.get("title") == "Lights · Ground" for sub in card.get("sections", []))
+            )
+            assert [sub.get("title") for sub in overview_board["sections"]] == [
+                "Lights · Ground",
+                "Lights · Upper",
+                "Security",
+            ]
+        if path == "dashboards/security.yaml":
+            overview_view = next(view for view in config["views"] if view.get("path") == "overview")
+            cards = [
+                card for section in overview_view["sections"] for card in section.get("cards", [])
+            ]
+            overview = next(
+                card for card in cards if card.get("type") == "custom:security-overview-card"
+            )
+            assert overview["title"] == "Security Overview"
+            continue
         sections = {
             node["title"]: node
             for node in nodes
@@ -321,6 +369,7 @@ def test_committed_configuration_parses_and_has_no_private_literals():
         "automations/automations.yaml",
         "configuration/helpers.yaml",
         "configuration/mqtt.yaml",
+        "configuration/scenes.yaml",
         "configuration/scripts.yaml",
         "configuration/templates.yaml",
         "dashboards/resources.yaml",
@@ -329,20 +378,43 @@ def test_committed_configuration_parses_and_has_no_private_literals():
         assert parsed is not None, path
 
     automations = _load_yaml("automations/automations.yaml")
-    assert {a["id"] for a in automations} >= {
+    automation_ids = {a["id"] for a in automations}
+    assert automation_ids >= {
         "safety_water_leak_alert",
         "security_garage_door_auto_open_tesla",
         "security_garage_door_auto_close_tesla_departure",
         "vacation_mode_execute_schedule",
         "bedroom_button_1_master_bedroom_govee",
-        "bedroom_button_2_all_lights_off",
+        "bedroom_button_2_bedtime_scene",
         "office_button_1_lights_on",
         "office_button_2_lights_off",
-        "office_lamp_adaptive_lighting",
+        "1795593312427",
+        "1795593346834",
     }
+    assert "office_lamp_adaptive_lighting" not in automation_ids
     helpers = _load_yaml("configuration/helpers.yaml")
     assert "input_boolean" in helpers
+    assert "living_dining_lights_manual_off" in helpers["input_boolean"]
+    assert "living_room_light_manual_off" not in helpers["input_boolean"]
     assert "vacation_lights" in helpers["group"]
+    assert "vacation_living_room_lights" in helpers["group"]
+    assert "vacation_office_lights" in helpers["group"]
+    assert "vacation_gaming_lights" in helpers["group"]
+    scenes = _load_yaml("configuration/scenes.yaml")
+    scene_ids = {scene["id"] for scene in scenes}
+    assert {"bedtime", "leaving_home"} <= scene_ids
+    for scene in scenes:
+        assert "light.garage_garage_door_opener_garage_light" not in scene["entities"]
+        assert scene["entities"]["light.garage_light"] == "off"
+    light_group = next(
+        item for item in helpers["light"] if item.get("unique_id") == "living_dining_lights"
+    )
+    assert light_group["platform"] == "group"
+    assert light_group["entities"] == [
+        "light.living_room_u_lights",
+        "light.living_room_u_dining_room_lights",
+    ]
+    assert "living_dining_lights" not in helpers["group"]
 
     example = json.loads(
         (ROOT / "configuration/tapo_cameras.example.json").read_text(encoding="utf-8")
@@ -362,25 +434,29 @@ def test_committed_configuration_parses_and_has_no_private_literals():
     snapshot_paths = (
         "automations/automations.yaml",
         "configuration/helpers.yaml",
+        "configuration/scenes.yaml",
         "configuration/templates.yaml",
         "dashboards/energy.yaml",
         "dashboards/home.yaml",
         "dashboards/security.yaml",
         "dashboards/system-monitoring.yaml",
         "dashboards/vacuum.yaml",
+        "dashboards/activity.yaml",
+        "dashboards/alarm.yaml",
         "scripts/sync_tapo_time.py",
     )
-    snapshot_text = "\n".join(
-        (ROOT / path).read_text(encoding="utf-8") for path in snapshot_paths
-    )
+    snapshot_text = "\n".join((ROOT / path).read_text(encoding="utf-8") for path in snapshot_paths)
     assert "below: 0.0" in snapshot_text
     assert "above: 0.0" in snapshot_text
     assert "the configured approach gate line" in snapshot_text
     assert "notify.mobile_app_phone_" in snapshot_text
-    assert sync.privacy_guard(
-        {path: (ROOT / path).read_text(encoding="utf-8") for path in snapshot_paths},
-        [],
-    ) == []
+    assert (
+        sync.privacy_guard(
+            {path: (ROOT / path).read_text(encoding="utf-8") for path in snapshot_paths},
+            [],
+        )
+        == []
+    )
 
 
 def test_resources_cover_custom_cards_used_by_dashboards():
@@ -393,6 +469,7 @@ def test_resources_cover_custom_cards_used_by_dashboards():
     assert all("button-card.js" not in url for url in urls)
     assert sum("webrtc-camera.js" in url for url in urls) <= 1
     for required in (
+        "batteries-overview-card.js",
         "homekit-room-card.js",
         "homekit-extra-cards.js",
         "origami-weather.js",
@@ -401,5 +478,8 @@ def test_resources_cover_custom_cards_used_by_dashboards():
         "outlined-weather-card.js",
         "thread-mesh-card.js",
         "non-thread-devices-card.js",
+        "activity-history-card.js",
+        "alarmo-cards.js",
     ):
         assert any(required in url for url in urls), required
+    assert all("glass-alarmo" not in url for url in urls)

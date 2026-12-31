@@ -1,14 +1,17 @@
 # Supporting Home Assistant configuration for the automations, templates, and
 # scripts in this directory. Merge these keys into /config/configuration.yaml;
 # do not overwrite an existing configuration file with this file directly.
-# input_boolean and group helpers live in helpers.yaml.
+# input_boolean, group, and light helpers live in helpers.yaml.
+
+homeassistant:
+  customize:
+    light.garage_light:
+      friendly_name: Garage Light
 
 default_config:
 
 frontend:
   themes: !include_dir_merge_named themes
-  extra_module_url:
-    - /local/origami-header.js?v=0.4.3
 
 automation: !include automations.yaml
 scene: !include scenes.yaml
@@ -46,12 +49,12 @@ homekit:
     filter:
       include_entities:
         - cover.garage_garage_door_opener_garage_door
-        - light.garage_garage_door_opener_garage_light
+        - light.garage_light
         - binary_sensor.garage_garage_door_opener_motion
     entity_config:
       cover.garage_garage_door_opener_garage_door:
         name: Garage Door
-      light.garage_garage_door_opener_garage_light:
+      light.garage_light:
         name: Garage Light
       binary_sensor.garage_garage_door_opener_motion:
         name: Garage Motion

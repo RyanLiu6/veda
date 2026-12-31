@@ -1,0 +1,29 @@
+--- a/origami-weather.js	2026-12-30 01:27:07.881782000 -0700
++++ b/origami-weather.js	2026-12-30 01:27:07.889243552 -0700
+@@ -1847,7 +1847,7 @@
+ var isTime = (v) => typeof v === "string" && v.includes(":");
+ function gaugeNum(v, hass) {
+   if (!isTime(v)) return parseFloat(v);
+-  const d = new Date(v), [h, m] = (isNaN(d) ? v : d.toLocaleTimeString("en-GB", { timeZone: hass.locale.time_zone === "server" ? serverZone(hass) : void 0 })).split(":");
++  const d = new Date(v), [h, m] = (isNaN(d) ? v : d.toLocaleTimeString("en-GB", { timeZone: serverZone(hass) })).split(":");
+   return +h + m / 60;
+ }
+ function iconSourceValue(hass, button, el) {
+@@ -1929,7 +1929,7 @@
+     if (!_HOUR_CYCLES.has(cycleKey)) _HOUR_CYCLES.set(cycleKey, (tf === "12" || tf === "24" ? tf === "12" : (/* @__PURE__ */ new Date("January 1, 2023 22:00:00")).toLocaleString(tf === "language" ? l.language : void 0).includes("10")) ? "h12" : "h23");
+     options.hourCycle = _HOUR_CYCLES.get(cycleKey);
+   }
+-  if (l.time_zone === "server") options.timeZone = serverZone(hass);
++  options.timeZone = serverZone(hass);
+   const key = `${language}|${JSON.stringify(options)}`;
+   if (!_DATE_FORMATS.has(key)) _DATE_FORMATS.set(key, new Intl.DateTimeFormat(language, options));
+   return _DATE_FORMATS.get(key);
+@@ -2234,7 +2234,7 @@
+       botSig,
+       containerVisSig,
+       wind: this._windMs,
+-      locale: `${l.language}|${l.number_format}|${l.time_format}|${l.time_zone === "server" ? hass.config.time_zone : l.time_zone}`
++      locale: `${l.language}|${l.number_format}|${l.time_format}|${hass.config.time_zone}`
+     };
+     if (this._lastSnapshot && !this._hasSnapshotChanged(this._lastSnapshot, snapshot)) return;
+     this._lastSnapshot = snapshot;

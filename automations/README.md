@@ -7,21 +7,34 @@ coordinates become `0.0` placeholders.
 
 ## Groups of behavior
 
+- **Frontend theme**
+  - `Frontend — Glass Theme (Day/Night)` sets `Glass Day` from sunrise to
+    sunset and `Glass Night` otherwise, keeping Glass Cards, custom cards, and
+    native HA surfaces on one theme. Catppuccin Latte/Mocha remain installed as
+    preview alternatives.
 - **Lighting / occupancy**
-  - Gaming Room and Living Room occupancy lights use LWR02 radar, Fregata
-    person/audio, and manual-off latches (`input_boolean.*_light_manual_off`).
-  - A manual off while occupied stays off until the room clears; automation
-    resets the latch on clear.
-  - Living Room combined occupancy uses a 2-minute `delay_off`.
-  - GRILLPLATS always-on guard restarts its plug.
-- **Buttons / adaptive lighting**
-  - Master-bedroom dual button: Button 1 single press turns the Govee LED
-    strip on at 100% rich orange for everyday light; double press sets
-    25% purple for bedtime browsing. Button 2 turns off every light and
-    sets the occupancy manual-off latches.
-  - Office dual button: Button 1 turns on the IKEA lamp and MS01 light;
-    Button 2 turns both off. Office Lamp follows a 2200–5200 K adaptive color
-    temperature curve while it is on.
+  - Dining Room and Living Room occupancy automations use the
+    `light.living_dining_lights` light group (Dining Room Lights + Living Room
+    Lights as one entity) for on/off: occupancy or motion in either area turns
+    both on, clearing both areas turns both off, and the individual lights
+    remain directly controllable outside these automations.
+  - Dining Room uses the moved LWR02 (Dining Room Occupancy Sensor) at <120 lx
+    with a 60s clear; Living Room uses its LWR02 + Fregata combined occupancy
+    at <250 lx with a 2-minute `delay_off`.
+  - A manual off while either area is occupied stays off until both clear;
+    automation resets `input_boolean.living_dining_lights_manual_off` on clear.
+  - The old Office adaptive-lighting automation is removed; Keyframe Lights
+    stays installed for light discovery/control with a Buffet Lights schedule
+    only (07:00–sunrise and sunset–00:00).
+  - GRILLPLATS always-on guard restarts the garage mini freezer plug.
+- **Buttons / lighting**
+  - Master-bedroom dual button: Button 1 single press turns the Master Bedroom
+    Ceiling Lights on at 100% rich orange for everyday light; double press sets
+    1% dark purple for bedtime browsing. Button 2 runs the Bedtime scene and
+    sets the shared occupancy manual-off latch when either living/dining area
+    is occupied.
+  - Office dual button: Button 1 turns on the IKEA Office Lamp and Office
+    Lights; Button 2 turns both off.
 - **Vacation mode**
   - Sun-relative schedule for vacation lights uses `group.vacation_lights`
     and role groups (`group.vacation_*`) instead of hard-coded light lists.
