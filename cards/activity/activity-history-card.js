@@ -24,7 +24,7 @@ import {
     "guest_washroom_l",
     "living_room_g",
     "living_room",
-    "kitchen_u",
+    "dining_room",
     "bedroom",
     "master_washroom",
     "guest_washroom",

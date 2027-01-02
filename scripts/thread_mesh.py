@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
 import ipaddress
 import json
 import re
@@ -22,6 +23,7 @@ import aiohttp
 import websockets
 
 STORAGE_DIR = Path("/config/.storage")
+TOPOLOGY_CACHE = STORAGE_DIR / "thread_mesh_last_good.json"
 HTTP_TIMEOUT = 8
 WS_TIMEOUT = 8
 
@@ -104,6 +106,39 @@ def integration_url(entries: list[dict[str, Any]], domain: str) -> str | None:
         if url:
             return str(url).rstrip("/")
     return None
+
+
+def load_last_good() -> dict[str, Any] | None:
+    try:
+        payload = json.loads(TOPOLOGY_CACHE.read_text())
+    except Exception:
+        return None
+    if (
+        not isinstance(payload, dict)
+        or payload.get("state") != "done"
+        or not isinstance(payload.get("nodes"), list)
+    ):
+        return None
+    return payload
+
+
+def save_last_good(payload: dict[str, Any]) -> None:
+    try:
+        temp = TOPOLOGY_CACHE.with_suffix(".tmp")
+        temp.write_text(json.dumps(payload, separators=(",", ":")))
+        temp.replace(TOPOLOGY_CACHE)
+    except Exception:
+        pass
+
+
+def reliable_topology(payload: dict[str, Any], registered_count: int) -> bool:
+    if payload.get("state") != "done" or not payload.get("nodes"):
+        return False
+    network = payload.get("network") or {}
+    if not network.get("partial"):
+        return True
+    online = sum(1 for node in payload["nodes"] if not node.get("offline"))
+    return registered_count > 0 and online >= max(1, registered_count // 2)
 
 
 def ip_key(value: str) -> str | None:
@@ -234,10 +269,15 @@ def build_topology(
     matter_ips: dict[str, int],
     board_url: str,
     registered_thread: list[dict[str, Any]] | None = None,
+    previous: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     result = topology_state.get("result") or {}
     network = result.get("network") or {}
-    routers: list[dict[str, Any]] = list(result.get("routers") or [])
+    routers: list[dict[str, Any]] = [
+        router
+        for router in (result.get("routers") or [])
+        if (router.get("info") or {}).get("state") != "not_asked"
+    ]
 
     board_name = (
         names.get("ha_name_effective")
@@ -275,6 +315,22 @@ def build_topology(
         nodes.append(node)
         node_index[node["id"]] = node
 
+    previous_parents: dict[int, str] = {}
+    if previous:
+        prev_nodes = {
+            str(node.get("id")): node
+            for node in previous.get("nodes") or []
+            if isinstance(node, dict)
+        }
+        for edge in previous.get("edges") or []:
+            child = prev_nodes.get(str(edge.get("b")))
+            if not child or child.get("matter_node_id") is None:
+                continue
+            if child.get("role") not in ("reed", "end_device", "sleepy_end_device"):
+                continue
+            previous_parents[int(child["matter_node_id"])] = str(edge.get("a"))
+
+    mapped_matter_ids: set[int] = set()
     for router in routers:
         router_id = int(router.get("router_id", 0))
         info = router.get("info") or {}
@@ -302,6 +358,8 @@ def build_topology(
             )
         role = "leader" if router.get("leader") else "router"
         matter_id = match_matter(addresses)
+        if matter_id is not None:
+            mapped_matter_ids.add(matter_id)
         node_payload: dict[str, Any] = {
             "id": nid,
             "matter_node_id": matter_id,
@@ -317,63 +375,149 @@ def build_topology(
                 node_payload["model"] = info["vendor_model"]
         add_node(node_payload)
 
+    child_entries: list[tuple[dict[str, Any], dict[str, Any], int, int]] = []
     for router in routers:
-        router_id = int(router.get("router_id", 0))
-        parent_id = router_ids[router_id]
         for child in router.get("children") or []:
             info = child.get("info") or {}
-            mode = child.get("mode") or {}
-            eui64 = info.get("eui64")
-            rloc16 = child.get("rloc16")
-            cid = node_id("child", eui64, f"rloc{rloc16}")
-            child_ids[(router_id, int(rloc16 or 0))] = cid
-            if mode.get("full_thread_device"):
-                role = "reed"
-            elif mode.get("rx_on_when_idle"):
-                role = "end_device"
-            else:
-                role = "sleepy_end_device"
-            vendor = info.get("vendor_name") or ""
-            model = info.get("vendor_model") or ""
-            fallback = (
-                f"{vendor} {model}".strip()
-                or (f"Thread device {eui64[-6:]}" if eui64 else None)
-                or f"Thread node {rloc16}"
+            identity = bool(
+                info.get("eui64")
+                or child.get("ext_address")
+                or child.get("addresses")
             )
-            addresses = [str(a) for a in (child.get("addresses") or [])]
-            matter_id = match_matter(addresses)
-            node_payload: dict[str, Any] = {
-                "id": cid,
-                "matter_node_id": matter_id,
-                "name": fallback,
-                "role": role,
-            }
-            if matter_id is None:
-                if info.get("vendor_name"):
-                    node_payload["vendor"] = info["vendor_name"]
-                if info.get("vendor_model"):
-                    node_payload["model"] = info["vendor_model"]
-            add_node(node_payload)
-
-    known_matter_ids = {
-        node["matter_node_id"]
-        for node in nodes
-        if node.get("matter_node_id") is not None
-    }
-    for device in registered_thread or []:
-        matter_id = device.get("matter_node_id")
-        if matter_id is None or matter_id in known_matter_ids:
+            child_entries.append(
+                (
+                    router,
+                    child,
+                    0 if info.get("state") == "answered" else 1,
+                    0 if identity else 1,
+                )
+            )
+    child_entries.sort(
+        key=lambda item: (
+            item[2],
+            item[3],
+            int(item[0].get("router_id", 0)),
+            int(item[1].get("rloc16") or 0),
+        )
+    )
+    unidentified_children: list[tuple[int, dict[str, Any]]] = []
+    for router, child, _, _ in child_entries:
+        router_id = int(router.get("router_id", 0))
+        info = child.get("info") or {}
+        mode = child.get("mode") or {}
+        eui64 = info.get("eui64") or child.get("ext_address")
+        rloc16 = child.get("rloc16")
+        if mode.get("full_thread_device"):
+            role = "reed"
+        elif mode.get("rx_on_when_idle"):
+            role = "end_device"
+        else:
+            role = "sleepy_end_device"
+        addresses = [str(a) for a in (child.get("addresses") or [])]
+        matter_id = match_matter(addresses)
+        if matter_id is not None:
+            if matter_id in mapped_matter_ids:
+                # A stale child-table entry can point at the same Matter node
+                # as the answered child; keep the identified entry only.
+                continue
+            mapped_matter_ids.add(matter_id)
+        elif not eui64 and not addresses and info.get("state") != "answered":
+            unidentified_children.append((router_id, child))
             continue
-        known_matter_ids.add(matter_id)
+        cid = node_id("child", eui64, f"rloc{rloc16}")
+        child_ids[(router_id, int(rloc16 or 0))] = cid
+        vendor = info.get("vendor_name") or ""
+        model = info.get("vendor_model") or ""
+        fallback = (
+            f"{vendor} {model}".strip()
+            or (f"Thread device {eui64[-6:]}" if eui64 else None)
+            or f"Thread node {rloc16}"
+        )
+        node_payload: dict[str, Any] = {
+            "id": cid,
+            "matter_node_id": matter_id,
+            "name": fallback,
+            "role": role,
+        }
+        if matter_id is None:
+            if info.get("vendor_name"):
+                node_payload["vendor"] = info["vendor_name"]
+            if info.get("vendor_model"):
+                node_payload["model"] = info["vendor_model"]
+        add_node(node_payload)
+
+    # Sleepy children that did not answer the info query carry no EUI-64 or
+    # addresses. Match a single such child under the same parent as a known
+    # registered device from the previous good topology; leave other unknown
+    # children out instead of inventing ghost nodes.
+    unidentified_by_parent: dict[int, list[dict[str, Any]]] = {}
+    for router_id, child in unidentified_children:
+        unidentified_by_parent.setdefault(router_id, []).append(child)
+    for router_id, children in unidentified_by_parent.items():
+        if len(children) != 1:
+            continue
+        parent_id = router_ids.get(router_id)
+        missing = [
+            device
+            for device in registered_thread or []
+            if device.get("matter_node_id") is not None
+            and int(device["matter_node_id"]) not in mapped_matter_ids
+            and previous_parents.get(int(device["matter_node_id"])) == parent_id
+        ]
+        if len(missing) != 1:
+            continue
+        device = missing[0]
+        child = children[0]
+        mode = child.get("mode") or {}
+        rloc16 = child.get("rloc16")
+        if mode.get("full_thread_device"):
+            role = "reed"
+        elif mode.get("rx_on_when_idle"):
+            role = "end_device"
+        else:
+            role = "sleepy_end_device"
+        matter_id = int(device["matter_node_id"])
+        cid = node_id("child", f"rloc{rloc16}")
+        child_ids[(router_id, int(rloc16 or 0))] = cid
         add_node(
             {
-                "id": f"offline:{matter_id}",
+                "id": cid,
                 "matter_node_id": matter_id,
                 "name": device.get("name") or f"Matter node {matter_id}",
-                "role": "offline",
-                "offline": True,
+                "role": role,
             }
         )
+        mapped_matter_ids.add(matter_id)
+
+    # A scan can be marked partial while still covering nearly all devices
+    # (sleepy children often miss the info query). Add offline placeholders only
+    # once the live scan is substantial; a badly incomplete scan must not turn
+    # every registered device into a false offline row.
+    known_matter_ids = set(mapped_matter_ids)
+    registered_count = len(registered_thread or [])
+    live_count = len(nodes)
+    substantial = bool(registered_count) and live_count >= max(
+        1, registered_count // 2
+    )
+    if (
+        topology_state.get("state") == "done"
+        and routers
+        and (not result.get("partial") or substantial)
+    ):
+        for device in registered_thread or []:
+            matter_id = device.get("matter_node_id")
+            if matter_id is None or matter_id in known_matter_ids:
+                continue
+            known_matter_ids.add(matter_id)
+            add_node(
+                {
+                    "id": f"offline:{matter_id}",
+                    "matter_node_id": matter_id,
+                    "name": device.get("name") or f"Matter node {matter_id}",
+                    "role": "offline",
+                    "offline": True,
+                }
+            )
 
     router_pair_lq: dict[tuple[int, int], list[int]] = {}
     router_pair_trel: set[tuple[int, int]] = set()
@@ -441,6 +585,7 @@ def build_topology(
             "mesh_local_prefix": network.get("mesh_local_prefix"),
             "omr_prefixes": network.get("omr_prefixes"),
             "partial": bool(result.get("partial")),
+            "scan_partial": False,
         },
         "leader": leader_id,
         "nodes": nodes,
@@ -462,8 +607,20 @@ async def collect() -> dict[str, Any]:
         _, topology_state = await request_json(
             session, "GET", f"{board_url}/device/topology"
         )
+        previous = load_last_good()
+        if topology_state.get("state") == "running":
+            if previous:
+                payload = copy.deepcopy(previous)
+                payload["state"] = "running"
+                payload["progress"] = topology_state.get("progress")
+                network = dict(payload.get("network") or {})
+                network["scan_partial"] = False
+                payload["network"] = network
+                return payload
         try:
-            _, names = await request_json(session, "GET", f"{board_url}/device/names")
+            _, names = await request_json(
+                session, "GET", f"{board_url}/device/names"
+            )
         except Exception:
             names = {}
     try:
@@ -471,9 +628,29 @@ async def collect() -> dict[str, Any]:
     except Exception:
         matter_ips = {}
     registered_thread = registered_thread_devices() if matter_ips else []
-    return build_topology(
-        topology_state, names, matter_ips, board_url, registered_thread
+    payload = build_topology(
+        topology_state,
+        names,
+        matter_ips,
+        board_url,
+        registered_thread,
+        previous=previous,
     )
+    if payload.get("state") != "done":
+        return payload
+    if reliable_topology(payload, len(registered_thread)):
+        save_last_good(payload)
+        return payload
+    if not previous:
+        return payload
+    fallback = copy.deepcopy(previous)
+    fallback["state"] = "done"
+    fallback["progress"] = None
+    fallback["error"] = payload.get("error")
+    network = dict(fallback.get("network") or {})
+    network["scan_partial"] = True
+    fallback["network"] = network
+    return fallback
 
 
 async def trigger_scan() -> None:

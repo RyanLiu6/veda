@@ -209,90 +209,362 @@
 
             {{ ns.events | sort(attribute='dt') }}
           {% endif %}
+# Room climate averages: weight desk/nightstand/shelf sensors (IKEA ALPSTUGA/TIMMERFLOTE, MikroTik CLAIRÉ)
+# above wall/head-height Mysa/LWR02 sensors; use high-mounted A/C readings only as a fallback.
 - sensor:
+    - name: "Entrance Avg Temperature"
+      unique_id: entrance_avg_temperature
+      default_entity_id: sensor.entrance_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: entrance}
+      availability: &avg_temperature_available >
+        {% set noise = ['coil', 'discharge', 'outdoor', 'battery', 'body_temperature', 'basal', 'cpu', '2_4_ghz', '5_ghz', 'be92u', 'rt_be92u', 'freezer', 'water_temperature', 'mop_pad'] %}
+        {% set found = namespace(primary=false, fallback=false) %}
+        {% for e in area_entities(area_id) %}
+          {% set dom = e.split('.')[0] %}
+          {% set ident = (e ~ ' ' ~ (device_attr(e, 'manufacturer') or '') ~ ' ' ~ (device_attr(e, 'model') or '') ~ ' ' ~ (device_attr(e, 'name') or '')) | lower %}
+          {% if dom == 'sensor' and state_attr(e, 'device_class') == 'temperature' %}
+            {% if is_number(states(e)) and not (noise | select('in', ident) | list | length > 0) %}
+              {% if 'air_conditioner' in ident or 'indoor_temperature' in e %}
+                {% set found.fallback = true %}
+              {% else %}
+                {% set found.primary = true %}
+              {% endif %}
+            {% endif %}
+          {% elif dom == 'climate' and is_number(state_attr(e, 'current_temperature')) %}
+            {% set found.fallback = true %}
+          {% endif %}
+        {% endfor %}
+        {{ found.primary or found.fallback }}
+      state: &avg_temperature_state >
+        {% set noise = ['coil', 'discharge', 'outdoor', 'battery', 'body_temperature', 'basal', 'cpu', '2_4_ghz', '5_ghz', 'be92u', 'rt_be92u', 'freezer', 'water_temperature', 'mop_pad'] %}
+        {% set ns = namespace(primary=[], fallback=[]) %}
+        {% for e in area_entities(area_id) %}
+          {% set dom = e.split('.')[0] %}
+          {% set ident = (e ~ ' ' ~ (device_attr(e, 'manufacturer') or '') ~ ' ' ~ (device_attr(e, 'model') or '') ~ ' ' ~ (device_attr(e, 'name') or '')) | lower %}
+          {% if dom == 'sensor' and state_attr(e, 'device_class') == 'temperature' %}
+            {% if is_number(states(e)) and not (noise | select('in', ident) | list | length > 0) %}
+              {% set val = states(e) | float %}
+              {% if 'air_conditioner' in ident or 'indoor_temperature' in e %}
+                {% set ns.fallback = ns.fallback + [{'value': val, 'weight': 1}] %}
+              {% else %}
+                {% set weight = 2 if ('ikea' in ident or 'alpstuga' in ident or 'timmerflote' in ident or 'clair' in ident) else 1 %}
+                {% set ns.primary = ns.primary + [{'value': val, 'weight': weight}] %}
+              {% endif %}
+            {% endif %}
+          {% elif dom == 'climate' %}
+            {% set val = state_attr(e, 'current_temperature') %}
+            {% if is_number(val) %}
+              {% set ns.fallback = ns.fallback + [{'value': val | float, 'weight': 1}] %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {% set sources = ns.primary if ns.primary | length > 0 else ns.fallback %}
+        {% set acc = namespace(total=0.0, weight=0.0) %}
+        {% for item in sources %}
+          {% set acc.total = acc.total + item.value * item.weight %}
+          {% set acc.weight = acc.weight + item.weight %}
+        {% endfor %}
+        {% if acc.weight > 0 %}
+          {{ (acc.total / acc.weight) | round(1) }}
+        {% endif %}
     - name: "Office Avg Temperature"
       unique_id: office_avg_temperature
+      default_entity_id: sensor.office_avg_temperature
       device_class: temperature
       unit_of_measurement: "°C"
       state_class: measurement
-      availability: >
-        {{ [states('sensor.office_air_quality_monitor_temperature'), states('sensor.office_mysa_v3_thermostat_temperature')] | select('is_number') | list | length > 0 }}
-      state: >
-        {% set vals = [
-          states('sensor.office_air_quality_monitor_temperature'),
-          states('sensor.office_mysa_v3_thermostat_temperature')
-        ] | select('is_number') | map('float') | list %}
-        {{ (vals | sum / vals | length) | round(1) }}
-
-    - name: "Office Avg Humidity"
-      unique_id: office_avg_humidity
-      device_class: humidity
-      unit_of_measurement: "%"
+      variables: {area_id: office}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Garage Avg Temperature"
+      unique_id: garage_avg_temperature
+      default_entity_id: sensor.garage_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
       state_class: measurement
-      availability: >
-        {{ [states('sensor.office_air_quality_monitor_humidity'), states('sensor.office_mysa_v3_thermostat_humidity')] | select('is_number') | list | length > 0 }}
-      state: >
-        {% set vals = [
-          states('sensor.office_air_quality_monitor_humidity'),
-          states('sensor.office_mysa_v3_thermostat_humidity')
-        ] | select('is_number') | map('float') | list %}
-        {{ (vals | sum / vals | length) | round(0) }}
-
+      variables: {area_id: garage}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Hobby Room Avg Temperature"
+      unique_id: hobby_room_avg_temperature
+      default_entity_id: sensor.hobby_room_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: hobby_room}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Ground Guest Bedroom Avg Temperature"
+      unique_id: guest_bedroom_g_avg_temperature
+      default_entity_id: sensor.guest_bedroom_g_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: guest_bedroom_g}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Guest Washroom [G] Avg Temperature"
+      unique_id: guest_washroom_l_avg_temperature
+      default_entity_id: sensor.guest_washroom_l_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: guest_washroom_l}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Living Room [G] Avg Temperature"
+      unique_id: living_room_g_avg_temperature
+      default_entity_id: sensor.living_room_g_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: living_room_g}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Living Room [U] Avg Temperature"
+      unique_id: living_room_avg_temperature
+      default_entity_id: sensor.living_room_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: living_room}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Kitchen & Dining Avg Temperature"
+      unique_id: dining_room_avg_temperature
+      default_entity_id: sensor.dining_room_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: dining_room}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
     - name: "Master Bedroom Avg Temperature"
-      unique_id: master_bedroom_avg_temperature
+      unique_id: bedroom_avg_temperature
+      default_entity_id: sensor.bedroom_avg_temperature
       device_class: temperature
       unit_of_measurement: "°C"
       state_class: measurement
-      availability: >
-        {{ [states('sensor.master_bedroom_air_quality_monitor_temperature'), states('sensor.master_bedroom_master_bedroom_mysa_bb_v3_temperature'), states('sensor.master_washroom_mysa_bb_v3_temperature')] | select('is_number') | list | length > 0 }}
-      state: >
-        {% set vals = [
-          states('sensor.master_bedroom_air_quality_monitor_temperature'),
-          states('sensor.master_bedroom_master_bedroom_mysa_bb_v3_temperature'),
-          states('sensor.master_washroom_mysa_bb_v3_temperature')
-        ] | select('is_number') | map('float') | list %}
-        {{ (vals | sum / vals | length) | round(1) }}
-
-    - name: "Master Bedroom Avg Humidity"
-      unique_id: master_bedroom_avg_humidity
-      device_class: humidity
-      unit_of_measurement: "%"
+      variables: {area_id: bedroom}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Master Washroom Avg Temperature"
+      unique_id: master_washroom_avg_temperature
+      default_entity_id: sensor.master_washroom_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
       state_class: measurement
-      availability: >
-        {{ [states('sensor.master_bedroom_air_quality_monitor_humidity'), states('sensor.master_bedroom_master_bedroom_mysa_bb_v3_humidity'), states('sensor.master_washroom_mysa_bb_v3_humidity')] | select('is_number') | list | length > 0 }}
-      state: >
-        {% set vals = [
-          states('sensor.master_bedroom_air_quality_monitor_humidity'),
-          states('sensor.master_bedroom_master_bedroom_mysa_bb_v3_humidity'),
-          states('sensor.master_washroom_mysa_bb_v3_humidity')
-        ] | select('is_number') | map('float') | list %}
-        {{ (vals | sum / vals | length) | round(0) }}
-
+      variables: {area_id: master_washroom}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Guest Washroom [U] Avg Temperature"
+      unique_id: guest_washroom_avg_temperature
+      default_entity_id: sensor.guest_washroom_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: guest_washroom}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+    - name: "Guest Bedroom [U] Avg Temperature"
+      unique_id: guest_bedroom_u_avg_temperature
+      default_entity_id: sensor.guest_bedroom_u_avg_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      variables: {area_id: guest_bedroom_u}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
     - name: "Gaming Room Avg Temperature"
       unique_id: gaming_room_avg_temperature
+      default_entity_id: sensor.gaming_room_avg_temperature
       device_class: temperature
       unit_of_measurement: "°C"
       state_class: measurement
-      availability: >
-        {{ [states('sensor.gaming_room_gaming_room_mysa_bb_v3_temperature')] | select('is_number') | list | length > 0 }}
-      state: >
-        {% set vals = [
-          states('sensor.gaming_room_gaming_room_mysa_bb_v3_temperature')
-        ] | select('is_number') | map('float') | list %}
-        {{ (vals | sum / vals | length) | round(1) }}
-
-    - name: "Gaming Room Avg Humidity"
-      unique_id: gaming_room_avg_humidity
+      variables: {area_id: gaming_room}
+      availability: *avg_temperature_available
+      state: *avg_temperature_state
+# Room climate averages: weight desk/nightstand/shelf sensors (IKEA ALPSTUGA/TIMMERFLOTE, MikroTik CLAIRÉ)
+# above wall/head-height Mysa/LWR02 sensors; use high-mounted A/C readings only as a fallback.
+- sensor:
+    - name: "Entrance Avg Humidity"
+      unique_id: entrance_avg_humidity
+      default_entity_id: sensor.entrance_avg_humidity
       device_class: humidity
       unit_of_measurement: "%"
       state_class: measurement
-      availability: >
-        {{ [states('sensor.gaming_room_gaming_room_mysa_bb_v3_humidity')] | select('is_number') | list | length > 0 }}
-      state: >
-        {% set vals = [
-          states('sensor.gaming_room_gaming_room_mysa_bb_v3_humidity')
-        ] | select('is_number') | map('float') | list %}
-        {{ (vals | sum / vals | length) | round(0) }}
+      variables: {area_id: entrance}
+      availability: &avg_humidity_available >
+        {% set noise = ['coil', 'discharge', 'outdoor', 'battery', 'body_temperature', 'basal', 'cpu', '2_4_ghz', '5_ghz', 'be92u', 'rt_be92u', 'freezer', 'water_temperature', 'mop_pad'] %}
+        {% set found = namespace(primary=false, fallback=false) %}
+        {% for e in area_entities(area_id) %}
+          {% set dom = e.split('.')[0] %}
+          {% set ident = (e ~ ' ' ~ (device_attr(e, 'manufacturer') or '') ~ ' ' ~ (device_attr(e, 'model') or '') ~ ' ' ~ (device_attr(e, 'name') or '')) | lower %}
+          {% if dom == 'sensor' and state_attr(e, 'device_class') == 'humidity' %}
+            {% if is_number(states(e)) and not (noise | select('in', ident) | list | length > 0) %}
+              {% if 'air_conditioner' in ident or 'indoor_humidity' in e %}
+                {% set found.fallback = true %}
+              {% else %}
+                {% set found.primary = true %}
+              {% endif %}
+            {% endif %}
+          {% elif dom == 'climate' and is_number(state_attr(e, 'current_humidity')) %}
+            {% set found.fallback = true %}
+          {% endif %}
+        {% endfor %}
+        {{ found.primary or found.fallback }}
+      state: &avg_humidity_state >
+        {% set noise = ['coil', 'discharge', 'outdoor', 'battery', 'body_temperature', 'basal', 'cpu', '2_4_ghz', '5_ghz', 'be92u', 'rt_be92u', 'freezer', 'water_temperature', 'mop_pad'] %}
+        {% set ns = namespace(primary=[], fallback=[]) %}
+        {% for e in area_entities(area_id) %}
+          {% set dom = e.split('.')[0] %}
+          {% set ident = (e ~ ' ' ~ (device_attr(e, 'manufacturer') or '') ~ ' ' ~ (device_attr(e, 'model') or '') ~ ' ' ~ (device_attr(e, 'name') or '')) | lower %}
+          {% if dom == 'sensor' and state_attr(e, 'device_class') == 'humidity' %}
+            {% if is_number(states(e)) and not (noise | select('in', ident) | list | length > 0) %}
+              {% set val = states(e) | float %}
+              {% if 'air_conditioner' in ident or 'indoor_humidity' in e %}
+                {% set ns.fallback = ns.fallback + [{'value': val, 'weight': 1}] %}
+              {% else %}
+                {% set weight = 2 if ('ikea' in ident or 'alpstuga' in ident or 'timmerflote' in ident or 'clair' in ident) else 1 %}
+                {% set ns.primary = ns.primary + [{'value': val, 'weight': weight}] %}
+              {% endif %}
+            {% endif %}
+          {% elif dom == 'climate' %}
+            {% set val = state_attr(e, 'current_humidity') %}
+            {% if is_number(val) %}
+              {% set ns.fallback = ns.fallback + [{'value': val | float, 'weight': 1}] %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {% set sources = ns.primary if ns.primary | length > 0 else ns.fallback %}
+        {% set acc = namespace(total=0.0, weight=0.0) %}
+        {% for item in sources %}
+          {% set acc.total = acc.total + item.value * item.weight %}
+          {% set acc.weight = acc.weight + item.weight %}
+        {% endfor %}
+        {% if acc.weight > 0 %}
+          {{ (acc.total / acc.weight) | round(0) }}
+        {% endif %}
+    - name: "Office Avg Humidity"
+      unique_id: office_avg_humidity
+      default_entity_id: sensor.office_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: office}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Garage Avg Humidity"
+      unique_id: garage_avg_humidity
+      default_entity_id: sensor.garage_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: garage}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Hobby Room Avg Humidity"
+      unique_id: hobby_room_avg_humidity
+      default_entity_id: sensor.hobby_room_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: hobby_room}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Ground Guest Bedroom Avg Humidity"
+      unique_id: guest_bedroom_g_avg_humidity
+      default_entity_id: sensor.guest_bedroom_g_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: guest_bedroom_g}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Guest Washroom [G] Avg Humidity"
+      unique_id: guest_washroom_l_avg_humidity
+      default_entity_id: sensor.guest_washroom_l_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: guest_washroom_l}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Living Room [G] Avg Humidity"
+      unique_id: living_room_g_avg_humidity
+      default_entity_id: sensor.living_room_g_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: living_room_g}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Living Room [U] Avg Humidity"
+      unique_id: living_room_avg_humidity
+      default_entity_id: sensor.living_room_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: living_room}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Kitchen & Dining Avg Humidity"
+      unique_id: dining_room_avg_humidity
+      default_entity_id: sensor.dining_room_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: dining_room}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Master Bedroom Avg Humidity"
+      unique_id: bedroom_avg_humidity
+      default_entity_id: sensor.bedroom_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: bedroom}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Master Washroom Avg Humidity"
+      unique_id: master_washroom_avg_humidity
+      default_entity_id: sensor.master_washroom_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: master_washroom}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Guest Washroom [U] Avg Humidity"
+      unique_id: guest_washroom_avg_humidity
+      default_entity_id: sensor.guest_washroom_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: guest_washroom}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Guest Bedroom [U] Avg Humidity"
+      unique_id: guest_bedroom_u_avg_humidity
+      default_entity_id: sensor.guest_bedroom_u_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: guest_bedroom_u}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
+    - name: "Gaming Room Avg Humidity"
+      unique_id: gaming_room_avg_humidity
+      default_entity_id: sensor.gaming_room_avg_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      variables: {area_id: gaming_room}
+      availability: *avg_humidity_available
+      state: *avg_humidity_state
 
 # Upper Living Room occupancy sensor:
 # - Turns ON only from real physical presence (LWR02 radar/PIR or Fregata AI person detection).
@@ -488,8 +760,8 @@
       state: >
         {% set ids = [
           'sensor.master_bedroom_plug_power',
-          'sensor.upper_living_room_buffet_lights_power',
-          'sensor.upper_living_room_island_lights_power',
+          'sensor.dining_room_buffet_lights_power',
+          'sensor.dining_room_island_lights_power',
           'sensor.garage_mini_freezer_plug_power'
         ] %}
         {{ ids | map('states') | map('float', 0) | sum | round(1) }}
@@ -517,9 +789,12 @@
       icon: mdi:radiator
       state: >
         {% set ids = [
+          'sensor.entrance_mysa_bb_v3_power',
           'sensor.office_mysa_v3_thermostat_power',
+          'sensor.hobby_room_mysa_bb_v3_power',
           'sensor.master_bedroom_master_bedroom_mysa_bb_v3_power',
           'sensor.master_washroom_mysa_bb_v3_power',
+          'sensor.upper_guest_washroom_mysa_bb_v3_power',
           'sensor.gaming_room_gaming_room_mysa_bb_v3_power'
         ] %}
         {{ ids | map('states') | map('float', 0) | sum | round(1) }}
@@ -546,32 +821,38 @@
       availability: >
         {% set ids = [
           'sensor.master_bedroom_plug_energy',
-          'sensor.upper_living_room_buffet_lights_energy',
-          'sensor.upper_living_room_island_lights_energy',
+          'sensor.dining_room_buffet_lights_energy',
+          'sensor.dining_room_island_lights_energy',
           'sensor.garage_mini_freezer_plug_energy',
           'sensor.master_bedroom_master_bedroom_mwhma06c2as1_air_conditioner_total_energy_consumption',
           'sensor.gaming_room_gaming_room_mwhma06c2as1_air_conditioner_total_energy_consumption',
           'sensor.office_office_mwhma06c2as1_air_conditioner_total_energy_consumption',
           'sensor.living_room_u_living_room_mwhma18c2as1_air_conditioner_total_energy_consumption',
+          'sensor.entrance_mysa_bb_v3_energy',
           'sensor.office_mysa_v3_thermostat_energy',
+          'sensor.hobby_room_mysa_bb_v3_energy',
           'sensor.master_bedroom_master_bedroom_mysa_bb_v3_energy',
           'sensor.master_washroom_mysa_bb_v3_energy',
+          'sensor.upper_guest_washroom_mysa_bb_v3_energy',
           'sensor.gaming_room_gaming_room_mysa_bb_v3_energy'
         ] %}
         {{ ids | map('states') | select('in', ['unknown', 'unavailable']) | list | length == 0 }}
       state: >
         {% set ids = [
           'sensor.master_bedroom_plug_energy',
-          'sensor.upper_living_room_buffet_lights_energy',
-          'sensor.upper_living_room_island_lights_energy',
+          'sensor.dining_room_buffet_lights_energy',
+          'sensor.dining_room_island_lights_energy',
           'sensor.garage_mini_freezer_plug_energy',
           'sensor.master_bedroom_master_bedroom_mwhma06c2as1_air_conditioner_total_energy_consumption',
           'sensor.gaming_room_gaming_room_mwhma06c2as1_air_conditioner_total_energy_consumption',
           'sensor.office_office_mwhma06c2as1_air_conditioner_total_energy_consumption',
           'sensor.living_room_u_living_room_mwhma18c2as1_air_conditioner_total_energy_consumption',
+          'sensor.entrance_mysa_bb_v3_energy',
           'sensor.office_mysa_v3_thermostat_energy',
+          'sensor.hobby_room_mysa_bb_v3_energy',
           'sensor.master_bedroom_master_bedroom_mysa_bb_v3_energy',
           'sensor.master_washroom_mysa_bb_v3_energy',
+          'sensor.upper_guest_washroom_mysa_bb_v3_energy',
           'sensor.gaming_room_gaming_room_mysa_bb_v3_energy'
         ] %}
         {{ ids | map('states') | map('float', 0) | sum | round(2) }}
@@ -618,40 +899,36 @@
       unit_of_measurement: AQI
       state_class: measurement
       icon: mdi:air-filter
+      availability: >
+        {{ states('sensor.office_air_quality_monitor_pm2_5') | is_number }}
       state: >
-        {% set c = states('sensor.office_air_quality_monitor_pm2_5') | float(-1) %}
+        {% set c = states('sensor.office_air_quality_monitor_pm2_5') | float(0) %}
         {% set bp = [(0.0, 9.0, 0, 50), (9.1, 35.4, 51, 100), (35.5, 55.4, 101, 150), (55.5, 125.4, 151, 200), (125.5, 225.4, 201, 300), (225.5, 325.4, 301, 500)] %}
-        {% if c < 0 %}
-          unknown
-        {% else %}
-          {% set ns = namespace(aqi=500) %}
-          {% for lo_c, hi_c, lo_i, hi_i in bp %}
-            {% if c >= lo_c and c <= hi_c %}
-              {% set ns.aqi = ((hi_i - lo_i) / (hi_c - lo_c) * (c - lo_c) + lo_i) | round(0) %}
-            {% endif %}
-          {% endfor %}
-          {{ ns.aqi }}
-        {% endif %}
+        {% set ns = namespace(aqi=500) %}
+        {% for lo_c, hi_c, lo_i, hi_i in bp %}
+          {% if c >= lo_c and c <= hi_c %}
+            {% set ns.aqi = ((hi_i - lo_i) / (hi_c - lo_c) * (c - lo_c) + lo_i) | round(0) %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.aqi }}
 
     - name: "Master Bedroom Air Quality Index"
       unique_id: master_bedroom_air_quality_index
       unit_of_measurement: AQI
       state_class: measurement
       icon: mdi:air-filter
+      availability: >
+        {{ states('sensor.master_bedroom_air_quality_monitor_pm2_5') | is_number }}
       state: >
-        {% set c = states('sensor.master_bedroom_air_quality_monitor_pm2_5') | float(-1) %}
+        {% set c = states('sensor.master_bedroom_air_quality_monitor_pm2_5') | float(0) %}
         {% set bp = [(0.0, 9.0, 0, 50), (9.1, 35.4, 51, 100), (35.5, 55.4, 101, 150), (55.5, 125.4, 151, 200), (125.5, 225.4, 201, 300), (225.5, 325.4, 301, 500)] %}
-        {% if c < 0 %}
-          unknown
-        {% else %}
-          {% set ns = namespace(aqi=500) %}
-          {% for lo_c, hi_c, lo_i, hi_i in bp %}
-            {% if c >= lo_c and c <= hi_c %}
-              {% set ns.aqi = ((hi_i - lo_i) / (hi_c - lo_c) * (c - lo_c) + lo_i) | round(0) %}
-            {% endif %}
-          {% endfor %}
-          {{ ns.aqi }}
-        {% endif %}
+        {% set ns = namespace(aqi=500) %}
+        {% for lo_c, hi_c, lo_i, hi_i in bp %}
+          {% if c >= lo_c and c <= hi_c %}
+            {% set ns.aqi = ((hi_i - lo_i) / (hi_c - lo_c) * (c - lo_c) + lo_i) | round(0) %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.aqi }}
 
 - binary_sensor:
     - name: "Water Leak Active"

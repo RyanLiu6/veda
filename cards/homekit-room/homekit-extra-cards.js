@@ -25,7 +25,7 @@
     "living_room_g",
     // Upper
     "living_room",
-    "kitchen_u",
+    "dining_room",
     "bedroom",
     "master_washroom",
     "guest_washroom",
@@ -263,14 +263,7 @@
           flex: none;
           opacity: 0.7;
         }
-        .room-sub {
-          display: block;
-          margin-top: 2px;
-          font-size: 12px;
-          font-weight: 500;
-          color: var(--hk-muted);
-        }
-        /* Apple Home / glass room tiles with live occupancy and temperature. */
+        /* Apple Home / glass room tiles with room climate averages. */
         .room-tile {
           position: relative;
           isolation: isolate;
@@ -309,22 +302,6 @@
           z-index: -1;
           pointer-events: none;
         }
-        .room-tile[data-active="true"] {
-          border-color: color-mix(in srgb, var(--tone) 54%, transparent);
-          background:
-            linear-gradient(155deg, var(--glass-sheen, rgba(255, 255, 255, 0.13)), transparent 44%),
-            linear-gradient(
-              155deg,
-              color-mix(in srgb, var(--tone) 48%, transparent) 0%,
-              color-mix(in srgb, var(--tone) 24%, transparent) 58%,
-              color-mix(in srgb, var(--tone) 14%, transparent) 100%
-            ),
-            color-mix(in srgb, var(--hk-bg) 58%, transparent);
-          box-shadow:
-            inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18)),
-            0 12px 28px -17px color-mix(in srgb, var(--tone) 72%, transparent);
-        }
-        .room-tile[data-active="true"]::after { opacity: 0.9; }
         .room-tile:hover {
           transform: translateY(-1px);
           border-color: color-mix(in srgb, var(--tone) 42%, var(--hk-text) 10%);
@@ -347,11 +324,18 @@
           box-shadow: inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.18));
           --mdc-icon-size: 25px;
         }
-        .room-tile[data-active="true"] .room-icon {
-          background: color-mix(in srgb, var(--tone) 32%, transparent);
-          color: color-mix(in srgb, var(--tone) 84%, #fff);
+        .room-metrics {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          flex-wrap: wrap;
+          gap: 5px;
+          min-width: 0;
         }
-        .room-temp {
+        .room-metric {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
           padding: 4px 8px;
           border-radius: 999px;
           background: color-mix(in srgb, var(--hk-text) 7%, transparent);
@@ -362,24 +346,21 @@
           white-space: nowrap;
           font-variant-numeric: tabular-nums;
         }
-        .room-tile[data-active="true"] .room-temp {
-          color: color-mix(in srgb, var(--tone) 76%, var(--hk-text));
-          background: color-mix(in srgb, var(--tone) 13%, transparent);
-        }
-        .room-tile[data-active="true"] .room-name ha-icon {
-          color: color-mix(in srgb, var(--tone) 78%, var(--hk-text));
-          opacity: 0.9;
-        }
-        .room-tile[data-active="true"] .room-sub {
-          color: color-mix(in srgb, var(--tone) 72%, var(--hk-text));
+        .room-metric ha-icon { --mdc-icon-size: 13px; }
+        .room-metric[data-metric="temperature"] ha-icon { color: var(--hk-orange); }
+        .room-metric[data-metric="humidity"] ha-icon { color: var(--hk-cyan); }
+        .room-metric.empty {
+          border: 1px dashed var(--hk-line);
+          background: transparent;
+          color: var(--hk-muted);
+          font-weight: 500;
         }
         @container (max-width: 420px) {
           .grid { gap: 10px; }
           .room-tile { min-height: 122px; padding: 12px; border-radius: 18px; }
           .room-icon { width: 38px; height: 38px; padding: 8px; border-radius: 11px; --mdc-icon-size: 21px; }
           .room-name { font-size: 14px; }
-          .room-temp { padding: 3px 7px; font-size: 10.5px; }
-          .room-sub { font-size: 11px; }
+          .room-metric { padding: 3px 7px; font-size: 10.5px; }
         }
         @media (prefers-reduced-motion: reduce) {
           .room-tile { transition: none; }
@@ -408,97 +389,42 @@
       this._render();
     }
 
-    _areaSummaries(hass) {
-      const summaries = new Map();
-      if (!hass) return summaries;
-      const entities = hass.entities || {};
-      const devices = hass.devices || {};
+    _areaConditions(hass) {
+      const conditions = new Map();
+      if (!hass) return conditions;
       const states = hass.states || {};
-      const relevant = new Set([
-        "light",
-        "switch",
-        "fan",
-        "media_player",
-        "input_boolean",
-        "climate",
-        "cover",
-        "lock",
-        "sensor",
-        "binary_sensor",
-      ]);
-      const ensure = (areaId) => {
-        if (!summaries.has(areaId)) {
-          summaries.set(areaId, { active: 0, lights: 0, temp: null, hasEntities: false });
+      for (const area of Object.values(hass.areas || {})) {
+        const entry = {};
+        for (const [metric, suffix, unit] of [
+          ["temperature", "_avg_temperature", "°C"],
+          ["humidity", "_avg_humidity", "%"],
+        ]) {
+          const st = states[`sensor.${area.area_id}${suffix}`];
+          if (!isAvailable(st)) continue;
+          const value = num(st.state);
+          if (value === null) continue;
+          entry[metric] = { value, unit: st.attributes?.unit_of_measurement || unit };
         }
-        return summaries.get(areaId);
-      };
-      for (const [entityId, entity] of Object.entries(entities)) {
-        const domain = entityId.split(".")[0];
-        if (!relevant.has(domain)) continue;
-        const device = entity?.device_id ? devices[entity.device_id] : null;
-        const areaId = entity?.area_id || device?.area_id;
-        if (!areaId) continue;
-        const state = states[entityId];
-        if (!state) continue;
-        const raw = String(state.state ?? "").toLowerCase();
-        if (!raw || raw === "unavailable" || raw === "unknown") continue;
-        const summary = ensure(areaId);
-        summary.hasEntities = true;
-        if (domain === "sensor") {
-          const attrs = state.attributes || {};
-          const unit = attrs.unit_of_measurement;
-          if (
-            summary.temp == null &&
-            (attrs.device_class === "temperature" || unit === "°C" || unit === "°F")
-          ) {
-            const value = Number(raw);
-            if (Number.isFinite(value)) {
-              const rounded = Math.round(value * 10) / 10;
-              summary.temp = `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}${unit || "°"}`;
-            }
-          }
-          continue;
-        }
-        if (domain === "binary_sensor") {
-          const deviceClass = state.attributes?.device_class;
-          if (raw === "on" && ["door", "window", "moisture", "occupancy"].includes(deviceClass)) {
-            summary.active += 1;
-          }
-          continue;
-        }
-        if (domain === "lock") {
-          if (raw === "unlocked") summary.active += 1;
-          continue;
-        }
-        if (domain === "cover") {
-          if (["open", "opening"].includes(raw)) summary.active += 1;
-          continue;
-        }
-        if (domain === "climate") {
-          if (raw !== "off") summary.active += 1;
-          continue;
-        }
-        if (domain === "media_player") {
-          if (["playing", "on"].includes(raw)) summary.active += 1;
-          continue;
-        }
-        if (raw === "on") {
-          summary.active += 1;
-          if (domain === "light") summary.lights += 1;
-        }
+        if (Object.keys(entry).length) conditions.set(area.area_id, entry);
       }
-      return summaries;
+      return conditions;
     }
 
     _makeSignature() {
       const h = this._hass;
       if (!h) return "";
-      const summaries = [...this._areaSummaries(h).entries()].map(([id, s]) => [id, s]);
+      const conditions = [...this._areaConditions(h).entries()].map(([id, c]) => [
+        id,
+        c.temperature?.value ?? null,
+        c.temperature?.unit ?? null,
+        c.humidity?.value ?? null,
+        c.humidity?.unit ?? null,
+      ]);
       return JSON.stringify({
         areas: Object.values(h.areas || {}).map((a) => [a.area_id, a.name, a.floor_id, a.icon]),
         floors: Object.values(h.floors || {}).map((f) => [f.floor_id, f.name, f.level, f.icon]),
         paths: this._config.paths,
-        summaries,
+        conditions,
       });
     }
 
@@ -526,7 +452,7 @@
         return String(a?.name || "").localeCompare(String(b?.name || ""));
       });
       const palette = ["--hk-blue", "--hk-amber", "--hk-green", "--hk-indigo", "--hk-purple", "--hk-orange", "--hk-cyan", "--hk-teal"];
-      const summaries = this._areaSummaries(this._hass);
+      const conditions = this._areaConditions(this._hass);
       const configuredFloors = this._config.floors;
       const floorList = Array.isArray(configuredFloors) && configuredFloors.length
         ? configuredFloors.map((f) => ({
@@ -551,23 +477,33 @@
         if (!floorAreas.length) continue;
         const tiles = floorAreas.map((area) => {
           const tone = palette[colorIndex++ % palette.length];
-          const summary = summaries.get(area.area_id) || { active: 0, lights: 0, temp: null, hasEntities: false };
-          const active = summary.active > 0;
-          const status = summary.lights > 0
-            ? `${summary.lights} light${summary.lights === 1 ? "" : "s"} on`
-            : summary.active > 0
-              ? `${summary.active} active`
-              : summary.hasEntities
-                ? "All off"
-                : "No devices";
-          return `<a class="room-tile" data-active="${active ? "true" : "false"}" href="${escapeHtml(this._pathFor(area))}" style="--tone: var(${tone})" aria-label="Open ${escapeHtml(area.name || area.area_id)} — ${escapeHtml(status)}">
+          const climate = conditions.get(area.area_id) || {};
+          const metrics = [];
+          if (climate.temperature) {
+            const rounded = Math.round(climate.temperature.value * 10) / 10;
+            const text = `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}°`;
+            metrics.push(
+              `<span class="room-metric" data-metric="temperature" title="Average temperature"><ha-icon icon="mdi:thermometer"></ha-icon>${escapeHtml(text)}</span>`,
+            );
+          }
+          if (climate.humidity) {
+            const text = `${Math.round(climate.humidity.value)}%`;
+            metrics.push(
+              `<span class="room-metric" data-metric="humidity" title="Average humidity"><ha-icon icon="mdi:water-percent"></ha-icon>${escapeHtml(text)}</span>`,
+            );
+          }
+          const climateHtml = metrics.length
+            ? `<span class="room-metrics">${metrics.join("")}</span>`
+            : `<span class="room-metric empty" title="No temperature or humidity sensor assigned"><ha-icon icon="mdi:thermometer-off"></ha-icon>No sensor</span>`;
+          const temperatureText = climate.temperature ? `, ${escapeHtml(`${Math.round(climate.temperature.value * 10) / 10}°`)}` : "";
+          const humidityText = climate.humidity ? `, ${escapeHtml(`${Math.round(climate.humidity.value)}% humidity`)}` : "";
+          return `<a class="room-tile" href="${escapeHtml(this._pathFor(area))}" style="--tone: var(${tone})" aria-label="Open ${escapeHtml(area.name || area.area_id)}${temperatureText}${humidityText}">
             <span class="room-top">
               <span class="room-icon"><ha-icon icon="${escapeHtml(area.icon || "mdi:home-outline")}"></ha-icon></span>
-              ${summary.temp ? `<span class="room-temp">${escapeHtml(summary.temp)}</span>` : ""}
+              ${climateHtml}
             </span>
             <span class="room-meta">
               <span class="room-name"><span>${escapeHtml(area.name || area.area_id)}</span><ha-icon icon="mdi:chevron-right"></ha-icon></span>
-              <span class="room-sub">${escapeHtml(status)}</span>
             </span>
           </a>`;
         }).join("");
@@ -1820,6 +1756,8 @@
             entity: item.entity,
             name: item.name || this._hass?.states?.[item.entity]?.attributes?.friendly_name || item.entity,
             color: item.color || colors[index % colors.length],
+            axis: item.axis === "right" ? "right" : "left",
+            unit: item.unit ?? null,
           };
         }),
       };
@@ -1864,7 +1802,7 @@
 
     _renderShell() {
       const title = this._config.title || "Recent history";
-      const unit = this._unit();
+      const unit = this._units().join(" / ");
       const range = this._rangeDef();
       const sub = `Last ${range.label}${unit ? ` · ${unit}` : ""}`;
       const ranges = HISTORY_RANGES.map(
@@ -1884,13 +1822,25 @@
       </div></ha-card>`;
     }
 
+    _entryUnit(entry) {
+      if (entry?.unit) return entry.unit;
+      const stateUnit = this._hass?.states?.[entry?.entity]?.attributes?.unit_of_measurement;
+      if (stateUnit) return stateUnit;
+      return this._config.unit || "";
+    }
+
+    _units() {
+      const units = [];
+      const add = (unit) => {
+        if (unit && !units.includes(unit)) units.push(unit);
+      };
+      if (this._config.unit) add(this._config.unit);
+      for (const entry of this._config.entities || []) add(this._entryUnit(entry));
+      return units;
+    }
+
     _unit() {
-      if (this._config.unit) return this._config.unit;
-      for (const entry of this._config.entities || []) {
-        const unit = this._hass?.states?.[entry.entity]?.attributes?.unit_of_measurement;
-        if (unit) return unit;
-      }
-      return "";
+      return this._units()[0] || "";
     }
 
     async _load() {
@@ -1926,7 +1876,7 @@
             ? Array.isArray(rows[index]) ? rows[index] : []
             : Array.isArray(rows[entityId]) ? rows[entityId] : [];
           const segments = this._preparePoints(raw, startMs, endMs);
-          return { entity: entityId, name: cfg.name, color: cfg.color, segments };
+          return { entity: entityId, name: cfg.name, color: cfg.color, axis: cfg.axis || "left", unit: this._entryUnit(cfg), segments };
         });
         this._error = "";
         this._loaded = true;
@@ -2016,34 +1966,45 @@
       if (!this._built || !this._root) return;
       for (const button of this._root.querySelectorAll(".legend button[data-entity]")) {
         const entityId = button.dataset.entity;
+        const entry = this._config.entities.find((item) => item.entity === entityId);
         const state = this._hass?.states?.[entityId];
-        const value = state && isAvailable(state) ? this._formatValue(Number(state.state)) : "—";
+        const value = state && isAvailable(state) ? this._formatValue(Number(state.state), this._entryUnit(entry)) : "—";
         const valueEl = button.querySelector("b");
         if (valueEl && value !== valueEl.textContent) valueEl.textContent = value;
       }
     }
 
-    _formatValue(value) {
+    _formatValue(value, unit) {
       if (!Number.isFinite(value)) return "—";
-      const unit = this._unit();
-      if (unit === "%") return `${Math.round(value)}%`;
+      const resolved = unit ?? this._unit();
+      if (resolved === "%") return `${Math.round(value)}%`;
       const digits = Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2;
-      return `${Number(value.toFixed(digits))}${unit ? ` ${unit}` : ""}`;
+      return `${Number(value.toFixed(digits))}${resolved ? ` ${resolved}` : ""}`;
     }
 
-    _bounds() {
-      if (Number.isFinite(this._config.min) && Number.isFinite(this._config.max)) {
-        return [this._config.min, this._config.max];
-      }
+    _bounds(axis = "left", seriesList = this._series) {
+      const cfgMin = axis === "right" ? this._config.right_min : this._config.min;
+      const cfgMax = axis === "right" ? this._config.right_max : this._config.max;
+      if (Number.isFinite(cfgMin) && Number.isFinite(cfgMax)) return [cfgMin, cfgMax];
       const values = [];
-      for (const series of this._series) {
+      for (const series of seriesList) {
         for (const segment of series.segments) for (const point of segment) values.push(point[1]);
       }
-      if (!values.length) return [0, 100];
-      const min = Number.isFinite(this._config.min) ? this._config.min : Math.min(...values);
-      const max = Number.isFinite(this._config.max) ? this._config.max : Math.max(...values);
-      if (max === min) return [min - 1, max + 1];
+      const fallbackMin = Number.isFinite(cfgMin) ? cfgMin : 0;
+      const fallbackMax = Number.isFinite(cfgMax) ? cfgMax : axis === "right" ? 1 : 100;
+      if (!values.length) return [fallbackMin, fallbackMax];
+      const min = Number.isFinite(cfgMin) ? cfgMin : Math.min(...values);
+      const max = Number.isFinite(cfgMax) ? cfgMax : Math.max(...values);
+      if (max === min) return min === 0 ? [0, 1] : [min - 1, max + 1];
       return [min, max];
+    }
+
+    _hasRightAxis() {
+      return (this._config.entities || []).some((entry) => entry.axis === "right");
+    }
+
+    _chartPad() {
+      return { left: 42, right: this._hasRightAxis() ? 44 : 12, top: 15, bottom: 30 };
     }
 
     _renderChart() {
@@ -2071,19 +2032,40 @@
       }
       const W = 760;
       const H = 260;
-      const pad = { left: 42, right: 12, top: 15, bottom: 30 };
+      const pad = this._chartPad();
       const pw = W - pad.left - pad.right;
       const ph = H - pad.top - pad.bottom;
       const [startMs, endMs] = this._times;
-      const [minV, maxV] = this._bounds();
+      const hasRight = visible.some((series) => series.axis === "right");
+      const leftSeries = visible.filter((series) => series.axis !== "right");
+      const rightSeries = hasRight ? visible.filter((series) => series.axis === "right") : [];
+      const [minV, rawMaxV] = this._bounds("left", leftSeries.length ? leftSeries : visible);
+      const maxV = Number.isFinite(this._config.max) ? rawMaxV : this._niceMax(rawMaxV, 4);
+      const [rightMin, rawRightMax] = hasRight ? this._bounds("right", rightSeries) : [0, 1];
+      const rightMax = Number.isFinite(this._config.right_max) ? rawRightMax : this._niceMax(rawRightMax, 4);
+      const leftUnit = leftSeries[0]?.unit || this._config.unit || "";
+      const rightUnit = rightSeries[0]?.unit || "";
+      const leftScale = this._axisScale(leftUnit, maxV);
+      const rightScale = this._axisScale(rightUnit, rightMax);
       const x = (t) => pad.left + ((t - startMs) / Math.max(1, endMs - startMs)) * pw;
-      const y = (v) => pad.top + (1 - (clamp(v, minV, maxV) - minV) / Math.max(1e-9, maxV - minV)) * ph;
+      const y = (v, axis = "left") => {
+        const lo = axis === "right" ? rightMin : minV;
+        const hi = axis === "right" ? rightMax : maxV;
+        return pad.top + (1 - (clamp(v, lo, hi) - lo) / Math.max(1e-9, hi - lo)) * ph;
+      };
       const grid = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
         const value = minV + (maxV - minV) * ratio;
         const yy = (pad.top + (1 - ratio) * ph).toFixed(1);
         return `<line class="grid-line" x1="${pad.left}" x2="${W - pad.right}" y1="${yy}" y2="${yy}"></line>
-          <text class="axis-label" x="${pad.left - 7}" y="${Number(yy) + 3.5}" text-anchor="end">${this._axisValue(value)}</text>`;
+          <text class="axis-label" x="${pad.left - 7}" y="${Number(yy) + 3.5}" text-anchor="end">${this._axisValue(value, leftScale)}</text>`;
       }).join("");
+      const rightAxis = hasRight
+        ? [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+            const value = rightMin + (rightMax - rightMin) * ratio;
+            const yy = (pad.top + (1 - ratio) * ph).toFixed(1);
+            return `<text class="axis-label" x="${pad.left + pw + 7}" y="${Number(yy) + 3.5}" text-anchor="start">${this._axisValue(value, rightScale)}</text>`;
+          }).join("")
+        : "";
       const ticks = 4;
       const spacing = (endMs - startMs) / ticks;
       const timeTicks = Array.from({ length: ticks + 1 }, (_, index) => {
@@ -2095,17 +2077,18 @@
           <text class="axis-label" x="${xx}" y="${H - 8}" text-anchor="${anchor}">${label}</text>`;
       }).join("");
       const paths = visible.map((series) => {
-        const d = series.segments.map((segment) => segment.map(([t, v], index) => `${index === 0 ? "M" : "L"}${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ")).join(" ");
+        const axis = series.axis === "right" ? "right" : "left";
+        const d = series.segments.map((segment) => segment.map(([t, v], index) => `${index === 0 ? "M" : "L"}${x(t).toFixed(1)},${y(v, axis).toFixed(1)}`).join(" ")).join(" ");
         const lastSegment = series.segments[series.segments.length - 1];
         const lastPoint = lastSegment?.[lastSegment.length - 1];
         const dot = lastPoint
-          ? `<circle class="series-dot" cx="${x(lastPoint[0]).toFixed(1)}" cy="${y(lastPoint[1]).toFixed(1)}" r="3.5" fill="${series.color}"></circle>`
+          ? `<circle class="series-dot" cx="${x(lastPoint[0]).toFixed(1)}" cy="${y(lastPoint[1], axis).toFixed(1)}" r="3.5" fill="${series.color}"></circle>`
           : "";
         return `<path class="series-line" d="${d}" stroke="${series.color}"></path>${dot}`;
       }).join("");
       chart.innerHTML = `<div class="chart-wrap">
         <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(this._config.title || "History chart")}">
-          ${grid}${timeTicks}
+          ${grid}${rightAxis}${timeTicks}
           <line class="crosshair" data-crosshair x1="0" x2="0" y1="${pad.top}" y2="${pad.top + ph}" hidden></line>
           ${paths}
         </svg>
@@ -2121,7 +2104,7 @@
     _renderLegend(legend) {
       const buttons = this._config.entities.map((entry) => {
         const state = this._hass?.states?.[entry.entity];
-        const value = state && isAvailable(state) ? this._formatValue(Number(state.state)) : "—";
+        const value = state && isAvailable(state) ? this._formatValue(Number(state.state), this._entryUnit(entry)) : "—";
         return `<button type="button" data-entity="${escapeHtml(entry.entity)}" aria-pressed="${this._visible.has(entry.entity)}">
           <i style="background:${entry.color}"></i>${escapeHtml(entry.name)}<b>${escapeHtml(value)}</b>
         </button>`;
@@ -2133,10 +2116,32 @@
       }
     }
 
-    _axisValue(value) {
-      if (Math.abs(value) >= 100) return String(Math.round(value));
-      if (Math.abs(value) >= 10) return String(Math.round(value * 10) / 10);
-      return String(Math.round(value * 100) / 100);
+    _niceMax(value, intervals = 4) {
+      if (!(value > 0)) return value;
+      const rough = value / intervals;
+      const magnitude = 10 ** Math.floor(Math.log10(rough));
+      const normalized = rough / magnitude;
+      const steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+      const step = (steps.find((candidate) => candidate >= normalized - 1e-9) ?? 10) * magnitude;
+      return step * intervals;
+    }
+
+    _axisScale(unit, max) {
+      if (unit === "W" && Math.abs(max) >= 1000) return { divisor: 1000, suffix: " kW" };
+      if (unit === "%") return { divisor: 1, suffix: "%" };
+      if (unit) return { divisor: 1, suffix: ` ${unit}` };
+      return { divisor: 1, suffix: "" };
+    }
+
+    _axisValue(value, scale = null) {
+      const divisor = scale?.divisor || 1;
+      const suffix = scale?.suffix || "";
+      const display = value / divisor;
+      let text;
+      if (Math.abs(display) >= 100) text = String(Math.round(display));
+      else if (Math.abs(display) >= 10) text = String(Math.round(display * 10) / 10);
+      else text = String(Math.round(display * 100) / 100);
+      return `${text}${suffix}`;
     }
 
     _timeLabel(ms, first) {
@@ -2163,7 +2168,7 @@
       const fraction = clamp((event.clientX - rect.left) / rect.width, 0, 1);
       const [startMs, endMs] = this._times;
       const t = startMs + fraction * (endMs - startMs);
-      const pad = { left: 42, right: 12, top: 15, bottom: 30 };
+      const pad = this._chartPad();
       const W = 760;
       const H = 260;
       const pw = W - pad.left - pad.right;
@@ -2174,7 +2179,7 @@
       const visible = this._series.filter((series) => this._visible.has(series.entity));
       const rows = visible.map((series) => {
         const value = this._valueAt(series, t);
-        return `<div class="tip-row"><i style="background:${series.color}"></i><span>${escapeHtml(series.name)}</span><b>${value === null ? "—" : this._formatValue(value)}</b></div>`;
+        return `<div class="tip-row"><i style="background:${series.color}"></i><span>${escapeHtml(series.name)}</span><b>${value === null ? "—" : this._formatValue(value, series.unit)}</b></div>`;
       }).join("");
       const timeText = new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       tooltip.innerHTML = `<div class="tip-time">${escapeHtml(timeText)}</div>${rows}`;

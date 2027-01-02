@@ -21,7 +21,7 @@ const ROOM_ORDER = [
   "living_room_g",
   // Upper
   "living_room",
-  "kitchen_u",
+  "dining_room",
   "bedroom",
   "master_washroom",
   "guest_washroom",

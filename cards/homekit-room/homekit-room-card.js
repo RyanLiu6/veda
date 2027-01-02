@@ -34,7 +34,7 @@ import {
     "living_room_g",
     // Upper
     "living_room",
-    "kitchen_u",
+    "dining_room",
     "bedroom",
     "master_washroom",
     "guest_washroom",
@@ -911,13 +911,77 @@ import {
     .climate-foot {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: space-between;
       gap: 6px;
       min-height: 28px;
     }
 
+    .climate-humidity {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--hk-muted);
+      font-size: 11px;
+      font-weight: 580;
+      line-height: 1;
+      min-width: 0;
+      white-space: nowrap;
+    }
+
+    .climate-humidity[hidden] {
+      display: none;
+    }
+
+    .climate-humidity ha-icon {
+      --mdc-icon-size: 14px;
+      color: var(--hk-cyan);
+    }
+
+    .climate-metrics {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .climate-power {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--hk-muted);
+      font-size: 11px;
+      font-weight: 580;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .climate-power[hidden] {
+      display: none;
+    }
+
+    .climate-power ha-icon {
+      --mdc-icon-size: 14px;
+      color: var(--hk-orange);
+    }
+
+    .climate-detail {
+      color: var(--hk-muted);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .climate-detail[hidden] {
+      display: none;
+    }
+
     .step-btns {
       display: flex;
+      flex: none;
       gap: 6px;
     }
 
@@ -1090,9 +1154,9 @@ import {
       position: relative;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       min-height: 62px;
-      padding: 11px 12px;
+      padding: 11px 10px;
       border: 1px solid var(--hk-line);
       border-radius: 15px;
       background: var(--hk-surface);
@@ -1193,7 +1257,8 @@ import {
       color: var(--hk-muted);
       font-size: 11px;
       line-height: 1.15;
-      overflow-wrap: anywhere;
+      overflow-wrap: normal;
+      word-break: normal;
     }
 
     .metric-value {
@@ -1652,6 +1717,7 @@ import {
       this._lastSig = "";
       this._pending = new Map();
       this._pendingTimers = new Map();
+      this._climateQueues = new Map();
       this._cameraCards = [];
       this._toastTimer = 0;
       this._sliderActive = null;
@@ -1961,7 +2027,7 @@ import {
         );
       }
       if (tempId) {
-        metrics.push(metric("temperature", "Temperature", "mdi:thermometer", "state", tempId));
+        metrics.push(metric("temperature", "Temp", "mdi:thermometer", "state", tempId));
       } else {
         const climateId = areaIds.find((entityId) => {
           if (!entityId.startsWith("climate.")) return false;
@@ -1970,7 +2036,7 @@ import {
         });
         if (climateId) {
           metrics.push(
-            metric("temperature", "Temperature", "mdi:thermometer", "climate", climateId, {
+            metric("temperature", "Temp", "mdi:thermometer", "climate", climateId, {
               attr: "current_temperature",
             }),
           );
@@ -2408,7 +2474,7 @@ import {
       }
       this._inv = inv;
       this._boardSections = sections;
-      this._allIds = [...used];
+      this._allIds = [...new Set([...used, ...this._climateAuxIds(inv.climate)])];
     }
 
     _buildInventory() {
@@ -2516,6 +2582,7 @@ import {
       this._allIds = [
         ...new Set([
           ...inv.climate,
+          ...this._climateAuxIds(inv.climate),
           ...inv.lights,
           ...inv.outlets,
           ...inv.locks,
@@ -2818,7 +2885,12 @@ import {
             <div><div class="climate-name">${escapeHtml(name)}</div><div class="climate-status">Off</div></div>
           </div>
           <div class="mode-row">${chips}</div>
+          <div class="climate-detail" hidden></div>
           <div class="climate-foot">
+            <div class="climate-metrics">
+              <span class="climate-humidity" title="Humidity" hidden>${this._icon("mdi:water-percent")}<span class="climate-humidity-value">—</span></span>
+              <span class="climate-power" title="Power" hidden>${this._icon("mdi:flash")}<span class="climate-power-value">—</span></span>
+            </div>
             <div class="step-btns">
               <button class="round-btn" type="button" data-action="climate-step" data-entity="${escapeHtml(entityId)}" data-delta="-1" aria-label="Decrease ${escapeHtml(name)} target temperature">−</button>
               <button class="round-btn" type="button" data-action="climate-step" data-entity="${escapeHtml(entityId)}" data-delta="1" aria-label="Increase ${escapeHtml(name)} target temperature">+</button>
@@ -2953,6 +3025,11 @@ import {
           targetEl: el?.querySelector(".dial-target"),
           currentEl: el?.querySelector(".dial-current"),
           statusEl: el?.querySelector(".climate-status"),
+          humidityEl: el?.querySelector(".climate-humidity"),
+          humidityValueEl: el?.querySelector(".climate-humidity-value"),
+          powerEl: el?.querySelector(".climate-power"),
+          powerValueEl: el?.querySelector(".climate-power-value"),
+          detailEl: el?.querySelector(".climate-detail"),
           modeBtns: el ? [...el.querySelectorAll(".mode-chip")] : [],
           stepBtns: el ? [...el.querySelectorAll(".round-btn")] : [],
         });
@@ -3183,12 +3260,14 @@ import {
     async _call(domain, service, data, entityId, message) {
       try {
         await this._hass.callService(domain, service, data);
+        return true;
       } catch (error) {
         console.error("homekit-room-card service call failed", { domain, service, data, error });
         if (entityId) this._clearPending(entityId);
         this._toast(message || "Couldn’t reach Home Assistant. Try again.");
         this._lastSig = "";
         if (this._built) this._updateAll();
+        return false;
       }
     }
 
@@ -3232,6 +3311,83 @@ import {
       );
     }
 
+    _climateHumiditySensorId(entityId) {
+      const states = this._hass?.states || {};
+      const objectId = String(entityId || "").replace(/^climate\./, "");
+      if (!objectId) return null;
+      const base = objectId.replace(/_thermostat$/, "");
+      const candidates = [
+        `sensor.${objectId}_humidity`,
+        `sensor.${objectId}_current_humidity`,
+        `sensor.${base}_humidity`,
+        `sensor.${base}_current_humidity`,
+      ];
+      const direct = candidates.find((id) => !!states[id]);
+      if (direct) return direct;
+      const deviceId = this._hass?.entities?.[entityId]?.device_id;
+      if (!deviceId) return null;
+      for (const [id, reg] of Object.entries(this._hass?.entities || {})) {
+        if (!id.startsWith("sensor.") || reg?.device_id !== deviceId || !states[id]) continue;
+        const attrs = states[id].attributes || {};
+        if (attrs.device_class === "humidity" || /(?:^|_)(?:current_)?humidity$/.test(id)) return id;
+      }
+      return null;
+    }
+
+    _climateHumidity(entityId, attrs = {}) {
+      const direct = num(attrs.current_humidity);
+      if (direct !== null) return { value: direct, unit: "%" };
+      const sensorId = this._climateHumiditySensorId(entityId);
+      const st = sensorId ? this._hass?.states?.[sensorId] : null;
+      if (!sensorId || !isAvailableState(st)) return null;
+      const value = num(st.state);
+      if (value === null) return null;
+      return { value, unit: st.attributes?.unit_of_measurement || "%" };
+    }
+
+    _climatePowerSensorId(entityId) {
+      const states = this._hass?.states || {};
+      const objectId = String(entityId || "").replace(/^climate\./, "");
+      if (!objectId) return null;
+      const base = objectId.replace(/_thermostat$/, "");
+      const candidates = [
+        `sensor.${objectId}_real_time_power`,
+        `sensor.${objectId}_power`,
+        `sensor.${base}_real_time_power`,
+        `sensor.${base}_power`,
+      ];
+      const direct = candidates.find((id) => !!states[id]);
+      if (direct) return direct;
+      const deviceId = this._hass?.entities?.[entityId]?.device_id;
+      if (!deviceId) return null;
+      for (const [id, reg] of Object.entries(this._hass?.entities || {})) {
+        if (!id.startsWith("sensor.") || reg?.device_id !== deviceId || !states[id]) continue;
+        const attrs = states[id].attributes || {};
+        if (attrs.device_class === "power" || /(?:^|_)(?:real_time_)?power$/.test(id)) return id;
+      }
+      return null;
+    }
+
+    _climatePower(entityId) {
+      const sensorId = this._climatePowerSensorId(entityId);
+      const st = sensorId ? this._hass?.states?.[sensorId] : null;
+      if (!sensorId || !isAvailableState(st)) return null;
+      const value = num(st.state);
+      if (value === null) return null;
+      return { value, unit: st.attributes?.unit_of_measurement || "W" };
+    }
+
+    _climateAuxIds(climateIds) {
+      const ids = [];
+      for (const entityId of climateIds) {
+        const humidityId = this._climateHumiditySensorId(entityId);
+        if (humidityId) ids.push(humidityId);
+        const powerId = this._climatePowerSensorId(entityId);
+        if (powerId) ids.push(powerId);
+      }
+      return ids;
+    }
+
     _effectiveState(entityId) {
       const pending = this._pending.get(entityId);
       if (pending && (pending.kind === "state" || pending.kind === "brightness") && pending.state) {
@@ -3254,22 +3410,77 @@ import {
       return { st, attrs, min, max, step, current, actualTarget, target, mode, available: isAvailableState(st) };
     }
 
+    _queueClimate(entityId, run) {
+      const previous = this._climateQueues.get(entityId) || Promise.resolve();
+      const next = previous
+        .catch(() => {})
+        .then(run)
+        .finally(() => {
+          if (this._climateQueues.get(entityId) === next) {
+            this._climateQueues.delete(entityId);
+          }
+        });
+      this._climateQueues.set(entityId, next);
+      return next;
+    }
+
     _setClimateTarget(entityId, value) {
       const model = this._effectiveClimate(entityId);
-      if (!model.available) return;
+      if (!model.available) return Promise.resolve();
       const target = this._roundTemp(value, model.min, model.max, model.step);
       const pending = this._pending.get(entityId);
       const previous = pending?.kind === "climate" ? { ...pending } : {};
-      if (model.target !== null && Math.abs(model.target - target) <= 0.001 && !previous.mode) return;
-      this._setPending(entityId, { ...previous, kind: "climate", temperature: target });
+      if (model.target !== null && Math.abs(model.target - target) <= 0.001 && !previous.mode) {
+        return Promise.resolve();
+      }
+      const modes = Array.isArray(model.attrs.hvac_modes) ? model.attrs.hvac_modes : [];
+      // HomeKit Controller drops HeaterCooler setpoint writes while the unit
+      // is off; wake it briefly and restore off afterward. Matter/Midea accept
+      // setpoints without changing power state.
+      const isHomeKit = this._hass.entities?.[entityId]?.platform === "homekit_controller";
+      const heatMode =
+        isHomeKit && model.mode === "off"
+          ? ["heat", "heat_cool", "auto"].find((mode) => modes.includes(mode)) || null
+          : null;
+      this._setPending(entityId, {
+        ...previous,
+        kind: "climate",
+        temperature: target,
+        ...(heatMode ? { mode: "off" } : {}),
+      });
       this._updateAll();
-      this._call(
-        "climate",
-        "set_temperature",
-        { entity_id: entityId, temperature: target },
-        entityId,
-        `Couldn’t set ${this._names.get(entityId) || "the thermostat"} temperature.`,
-      );
+      const name = this._names.get(entityId) || "the thermostat";
+      return this._queueClimate(entityId, async () => {
+        if (heatMode) {
+          const modeOk = await this._call(
+            "climate",
+            "set_hvac_mode",
+            { entity_id: entityId, hvac_mode: heatMode },
+            entityId,
+            `Couldn’t turn on ${name}.`,
+          );
+          if (!modeOk) return;
+        }
+        try {
+          await this._call(
+            "climate",
+            "set_temperature",
+            { entity_id: entityId, temperature: target },
+            entityId,
+            `Couldn’t set ${name} temperature.`,
+          );
+        } finally {
+          if (heatMode) {
+            await this._call(
+              "climate",
+              "set_hvac_mode",
+              { entity_id: entityId, hvac_mode: "off" },
+              entityId,
+              `Couldn’t turn off ${name}.`,
+            );
+          }
+        }
+      });
     }
 
     _setClimateMode(entityId, mode) {
@@ -3280,12 +3491,14 @@ import {
       const previous = pending?.kind === "climate" ? { ...pending } : {};
       this._setPending(entityId, { ...previous, kind: "climate", mode });
       this._updateAll();
-      this._call(
-        "climate",
-        "set_hvac_mode",
-        { entity_id: entityId, hvac_mode: mode },
-        entityId,
-        `Couldn’t change ${this._names.get(entityId) || "the thermostat"} mode.`,
+      return this._queueClimate(entityId, () =>
+        this._call(
+          "climate",
+          "set_hvac_mode",
+          { entity_id: entityId, hvac_mode: mode },
+          entityId,
+          `Couldn’t change ${this._names.get(entityId) || "the thermostat"} mode.`,
+        ),
       );
     }
 
@@ -3614,6 +3827,9 @@ import {
             attrs.temperature ?? "",
             attrs.current_temperature ?? "",
             attrs.hvac_action ?? "",
+            attrs.fan_mode ?? "",
+            attrs.preset_mode ?? "",
+            attrs.swing_mode ?? "",
             attrs.current_humidity ?? "",
             attrs.current_position ?? "",
             attrs.device_class ?? "",
@@ -3880,6 +4096,8 @@ import {
         if (!st || !ref.el) continue;
         const pending = this._pending.get(entityId);
         const pendingMode = pending?.kind === "climate" && pending.mode ? pending.mode : null;
+        const humidity = available ? this._climateHumidity(entityId, attrs) : null;
+        const power = available ? this._climatePower(entityId) : null;
         const hasTarget = target !== null;
         const dialValue = hasTarget ? target : current !== null ? current : min;
         const fraction = clamp((dialValue - min) / (max - min || 1), 0, 1);
@@ -3941,6 +4159,32 @@ import {
           if (ref.statusEl) ref.statusEl.textContent = available ? status : "Unavailable";
           if (ref.valueArc) ref.valueArc.style.strokeDasharray = `${fraction * ARC_LENGTH} ${ARC_CIRCUMFERENCE}`;
           if (ref.knob) ref.knob.style.transform = `rotate(${225 + fraction * ARC_SWEEP}deg)`;
+        }
+        if (ref.humidityEl) {
+          ref.humidityEl.hidden = !humidity;
+          if (humidity && ref.humidityValueEl) {
+            const unit = humidity.unit === "%" || !humidity.unit ? "%" : ` ${humidity.unit}`;
+            const text = `${Math.round(humidity.value)}${unit}`;
+            ref.humidityValueEl.textContent = text;
+            ref.humidityEl.setAttribute("title", `Humidity ${text}`);
+          }
+        }
+        if (ref.powerEl) {
+          const showPower = power && power.value >= 5;
+          ref.powerEl.hidden = !showPower;
+          if (showPower && ref.powerValueEl) {
+            const text = `${formatNumber(power.value, power.value >= 10 ? 0 : 1)} ${power.unit}`;
+            ref.powerValueEl.textContent = text;
+            ref.powerEl.setAttribute("title", `Power ${text}`);
+          }
+        }
+        if (ref.detailEl) {
+          const details = [];
+          if (attrs.fan_mode) details.push(`Fan ${titleCase(attrs.fan_mode)}`);
+          if (attrs.preset_mode && attrs.preset_mode !== "none") details.push(titleCase(attrs.preset_mode));
+          if (attrs.swing_mode) details.push(`Swing ${titleCase(attrs.swing_mode)}`);
+          ref.detailEl.textContent = details.join(" · ");
+          ref.detailEl.hidden = details.length === 0;
         }
         const activeModes =
           Array.isArray(attrs.hvac_modes) && attrs.hvac_modes.length ? attrs.hvac_modes : ["off", "heat"];

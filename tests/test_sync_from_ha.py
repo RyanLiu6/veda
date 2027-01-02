@@ -77,6 +77,26 @@ def test_dashboard_scrubs_people_but_keeps_map_view():
     assert {"person.alice", "device_tracker.phone_a"} <= sensitive
 
 
+def test_dashboard_applies_site_replacements():
+    config: dict[str, Any] = {
+        "views": [
+            {
+                "path": "overview",
+                "cards": [{"type": "tile", "entity": "sensor.serial_123"}],
+            }
+        ]
+    }
+    out = sync.sanitize_dashboard(
+        "dashboard_x",
+        config,
+        set(),
+        {"sensor.serial_123": "sensor.generic"},
+    )
+    serialized = json.dumps(out)
+    assert "sensor.serial_123" not in serialized
+    assert "sensor.generic" in serialized
+
+
 def test_automations_sanitize_notify_timezone_coordinates_and_personal_names():
     raw = """- id: sample
   alias: "Alice's Button — Sample"
@@ -229,7 +249,7 @@ def test_committed_dashboard_snapshots_have_expected_views_and_cards():
             "climate",
             "modes",
             "room-master-washroom",
-            "room-kitchen",
+            "room-kitchen-dining",
             "room-guest-washroom-l",
             "room-hobby-room",
             "room-guest-bedroom-u",
@@ -240,6 +260,7 @@ def test_committed_dashboard_snapshots_have_expected_views_and_cards():
             "mesh",
             "non-thread-devices",
             "havm",
+            "ecoflow",
         },
         "dashboards/vacuum.yaml": {"first-floor", "second-floor"},
         "dashboards/activity.yaml": {"overview"},
@@ -302,17 +323,24 @@ def test_committed_dashboards_group_lighting_energy_safety_and_climate_by_floor(
     battery_card = batteries["sections"][0]["cards"][0]
     assert battery_card["type"] == "custom:batteries-overview-card"
     assert battery_card["grid_options"]["columns"] == 36
-    assert "switch.upper_living_room_buffet_lights" in battery_card["plugs"]
-    assert "switch.upper_living_room_island_lights" in battery_card["plugs"]
+    assert "switch.dining_room_buffet_lights" in battery_card["plugs"]
+    assert "switch.dining_room_island_lights" in battery_card["plugs"]
     climate_expected = {
         "MYSA · Upper": [
-            "Gaming Room",
-            "Guest Washroom [U]",
             "Master Bedroom",
             "Master Washroom",
+            "Upper Guest Washroom",
+            "Gaming Room",
         ],
-        "MYSA · Ground": ["Entrance", "Guest Bedroom [G]", "Office"],
-        "A/C · Upper": ["Gaming Room", "Living Room [U]", "Master Bedroom"],
+        "MYSA · Ground": [
+            "Entrance",
+            "Office",
+            "Hobby Room",
+            "Ground Guest Bedroom",
+            "Ground Guest Washroom",
+            "Ground Living Room",
+        ],
+        "A/C · Upper": ["Living Room [U]", "Master Bedroom", "Gaming Room"],
         "A/C · Ground": ["Office"],
     }
     for path, ordered in expected.items():
@@ -412,7 +440,7 @@ def test_committed_configuration_parses_and_has_no_private_literals():
     assert light_group["platform"] == "group"
     assert light_group["entities"] == [
         "light.living_room_u_lights",
-        "light.living_room_u_dining_room_lights",
+        "light.dining_room_lights",
     ]
     assert "living_dining_lights" not in helpers["group"]
 
@@ -474,6 +502,7 @@ def test_resources_cover_custom_cards_used_by_dashboards():
         "homekit-extra-cards.js",
         "origami-weather.js",
         "origami-vacuum-card.js",
+        "origami-ecoflow-card.js",
         "outlined-energy-card.js",
         "outlined-weather-card.js",
         "thread-mesh-card.js",

@@ -96,3 +96,41 @@ views:
       frameless: true
     column_span: 4
   max_columns: 4
+- type: sections
+  title: EcoFlow River 3 Plus
+  path: ecoflow
+  icon: mdi:battery-charging
+  sections:
+  - type: grid
+    cards:
+    - type: custom:origami-ecoflow-card
+      prefix: ecoflow_river_3_plus
+      grid_options:
+        columns: 48
+    - type: custom:homekit-history-card
+      title: Battery & Power History
+      icon: mdi:chart-timeline-variant
+      min: 0
+      max: 100
+      right_min: 0
+      entities:
+      - entity: sensor.ecoflow_river_3_plus_charge_level
+        name: Charge
+        color: '#34c759'
+        unit: '%'
+      - entity: sensor.ecoflow_river_3_plus_input_power
+        name: Input
+        color: '#0a84ff'
+        unit: W
+        axis: right
+      - entity: sensor.ecoflow_river_3_plus_output_power
+        name: Output
+        color: '#ff9f0a'
+        unit: W
+        axis: right
+      grid_options:
+        columns: 48
+      default_range: 1d
+      frameless: true
+    column_span: 4
+  max_columns: 4

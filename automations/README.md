@@ -47,12 +47,16 @@ coordinates become `0.0` placeholders.
     minutes while active, and clears after all sensors are dry for 1 minute.
   - Notifications include sensor name/area and send to all configured phones.
 - **Garage + Tesla**
-  - Auto-open arms after >300m from home for 1 minute, then opens only after
+  - Auto-open arms after >300m from home for 1 minute, then opens after
     crossing the approach gate line in either direction within 20m of the
-    approach pin. The gate latitude is `0.0` in Veda; replace it with your
-    line latitude.
-  - Auto-close uses safety-beam clearance (1s trigger + 1s verify delay),
-    equipment/distance checks, obstruction recheck, retry, and verification.
+    approach pin, or when the approach-distance sensor drops below 20m as a
+    fallback. Veda keeps `0.0` gate-latitude and `zone.home` pins; live HA uses
+    the private coordinates.
+  - Tesla departure auto-close uses safety-beam clearance (1s trigger + 1s
+    verify delay), equipment/distance checks, obstruction recheck, retry, and
+    verification.
+  - Idle auto-close closes the door after 2 minutes open with no garage motion
+    for 1 minute, checking the safety beam before closing.
   - Distance fallbacks are 20m and 70m; arrival cooldown prevents closing on
     arrival.
 - **Cameras**

@@ -34,6 +34,11 @@ KEEP_NAMES = {
     "Garage Door Opener",
 }
 
+# Functional prefixes for merged areas whose devices keep zone-specific names.
+AREA_PREFIX_ALIASES = {
+    "Kitchen & Dining": ("Dining Room", "Kitchen"),
+}
+
 MYSA_RE = re.compile(r"\s+MYSA(?:\s+BB)?\s+V\d+\s*$", re.IGNORECASE)
 AC_RE = re.compile(
     r"\s+(?:[A-Z0-9_-]*\d[A-Z0-9_-]*\s+)?Air Conditioner\s*$",
@@ -86,6 +91,7 @@ def clean_label(name: Any, area_name: Any = "", floor_name: Any = "") -> str:
         candidates.append(f"{floor} {short_area}")
     if short_area:
         candidates.append(short_area)
+        candidates.extend(AREA_PREFIX_ALIASES.get(short_area, ()))
     if floor and short_area:
         candidates.append(f"{floor} Floor {short_area}")
 
@@ -165,7 +171,7 @@ def build_labels(config_dir: Path) -> dict[str, Any]:
     entity_labels: dict[str, str] = {}
     for ent in sorted(entity_data.get("entities", []), key=lambda item: item.get("entity_id", "")):
         entity_id = ent.get("entity_id")
-        if not entity_id or ent.get("disabled_by") or ent.get("hidden_by"):
+        if not entity_id or ent.get("disabled_by") or ent.get("hidden_by") not in (None, "integration"):
             continue
         dev = devices.get(ent.get("device_id") or "")
         area_id = ent.get("area_id") or (dev or {}).get("area_id")

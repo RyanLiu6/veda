@@ -36,6 +36,7 @@ cards/
   alarmo/                          Alarmo control/configuration + E1001 e-paper cards
   outlined/                        outlined energy and weather cards
   origami-vacuum/                  Dreame vacuum dashboard card
+  origami-ecoflow/                 EcoFlow River 3 Plus visual card
   thread-mesh/                     interactive Thread mesh card
 dashboards/
   README.md                        dashboard/view map
@@ -116,7 +117,7 @@ README/CREDITS) are intentionally maintained manually.
 | `dashboards/home.yaml` | Home | `overview`, `rooms`, `home-3d`, `climate`, `modes`, plus 14 room subviews |
 | `dashboards/security.yaml` | Security | `overview`, `camera`, `map` |
 | `dashboards/energy.yaml` | Energy | `energy`, `batteries` |
-| `dashboards/system-monitoring.yaml` | System (`system-monitoring`) | `mesh`, `non-thread-devices`, `havm` |
+| `dashboards/system-monitoring.yaml` | System (`system-monitoring`) | `mesh`, `non-thread-devices`, `havm`, `ecoflow` |
 | `dashboards/vacuum.yaml` | Vacuum | `first-floor`, `second-floor` |
 | `dashboards/activity.yaml` | Activity (`dashboard-activity`) | `overview` (per-room activity timeline + history) |
 | `dashboards/alarm.yaml` | Alarm (`/alarm`, sidebar after System) | `control` (Alarmo control/config), `e1001` (Seeed E1001 e-paper display) |
@@ -160,7 +161,9 @@ dependencies.
    - Low-battery digest excludes battery sensors whose `entity_id` contains
      `phone`; adjust the filter if your phone entities are named differently.
    - Tesla approach/garage templates default to `zone.home`; replace with your
-     driveway/approach point if needed.
+     private driveway/approach pin on live HA. Do not copy the sanitized
+     template back over live HA; `tools/sync-from-ha.py` sanitizes the live pin
+     back to `zone.home` in this repo.
    - Tesla gate-line trigger thresholds in `automations/automations.yaml` are
      sanitized to `0.0` (`below`/`above`); replace them with your gate latitude.
    - `scripts/sync_tapo_time.py` reads `/config/scripts/tapo_cameras.json`;
@@ -185,7 +188,8 @@ Sanitized substitutions in the committed copies:
 - Personal button entities and names → generic bedroom/office button automations.
 - Person and device-tracker dashboard entries → removed while preserving view
   layout; Security map view is retained with Tesla-only entities.
-- Home/driveway coordinates in templates → `zone.home` lookup.
+- Home/driveway coordinates in templates → `zone.home` lookup. Keep the real
+  approach pin only on live HA; `tools/sync-from-ha.py` sanitizes it on sync.
 - Driveway gate latitude in automations → `0.0` placeholders.
 - Camera inventory/timezone → `scripts/tapo_cameras.example.json` placeholders;
   runtime script reads the external JSON inventory.

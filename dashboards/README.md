@@ -6,10 +6,10 @@ reference layouts. `resources.yaml` lists the resource URLs the layouts expect.
 
 | File | Dashboard title / URL | Views |
 |---|---|---|
-| `home.yaml` | Home `/dashboard-home` | `overview`, `rooms`, `home-3d`, `climate`, `modes`, and room subviews (`room-living-u`, `room-office`, `room-master-bedroom`, `room-gaming-room`, `room-living-g`, `room-entrance`, `room-guest-washroom`, `room-garage`, `room-guest-bedroom-g`, `room-master-washroom`, `room-kitchen`, `room-guest-washroom-l`, `room-hobby-room`, `room-guest-bedroom-u`) |
+| `home.yaml` | Home `/dashboard-home` | `overview`, `rooms`, `home-3d`, `climate`, `modes`, and room subviews (`room-living-u`, `room-office`, `room-master-bedroom`, `room-gaming-room`, `room-living-g`, `room-entrance`, `room-guest-washroom`, `room-garage`, `room-guest-bedroom-g`, `room-master-washroom`, `room-kitchen-dining`, `room-guest-washroom-l`, `room-hobby-room`, `room-guest-bedroom-u`) |
 | `security.yaml` | Security `/dashboard-security` | `overview` (Security Overview), `camera` (Cameras), `map` (Map + Tesla) |
 | `energy.yaml` | Energy `/dashboard-energy` | `energy` (usage history), `batteries` (floor/room-grouped batteries + smart plugs) |
-| `system-monitoring.yaml` | System `/system-monitoring` | `mesh` (Thread Mesh), `non-thread-devices` (floor/room device panels), `havm` (HAVM System Monitoring) |
+| `system-monitoring.yaml` | System `/system-monitoring` | `mesh` (Thread Mesh), `non-thread-devices` (floor/room device panels), `havm` (HAVM System Monitoring), `ecoflow` (EcoFlow River 3 Plus) |
 | `vacuum.yaml` | Vacuum `/vacuum` | `first-floor`, `second-floor` (Er Qiao) |
 | `activity.yaml` | Activity `/dashboard-activity` | `overview` (room activity timeline + numeric history) |
 | `alarm.yaml` | Alarm `/alarm` (sidebar after System) | `control` (Alarmo control, modes, sensors, settings), `e1001` (800x480 Seeed reTerminal E1001 e-paper display) |
@@ -22,8 +22,13 @@ reference layouts. `resources.yaml` lists the resource URLs the layouts expect.
   `homekit-board`, rooms, cameras, alarm, markdown, and history cards) rebuilt
   with translucent Glass Cards-inspired materials. Cards follow the active HA
   theme (`Glass Day` / `Glass Night` by default, with Catppuccin Latte/Mocha
-  also available). The room index shows live active-light, device, and
-  temperature summaries. Full-page custom cards use frameless outer shells so
+  also available). The room index shows each room's weighted average
+  temperature and humidity instead of active-device counts. Desk/nightstand/
+  shelf sensors (IKEA ALPSTUGA/TIMMERFLOTE, MikroTik CLAIRÉ) are weighted 2x,
+  head-height Mysa/LWR02 sensors 1x, and high-mounted A/C readings are used
+  only when no better sensor is available; rooms without sensors show
+  `No sensor`.
+  Full-page custom cards use frameless outer shells so
   their inner panels blend into the wallpaper instead of drawing a second
   section border. Grids are tuned for 14" laptops, 27" monitors, and 6–7"
   phones; custom cards use container queries and compact tile widths so narrow
@@ -70,7 +75,9 @@ reference layouts. `resources.yaml` lists the resource URLs the layouts expect.
   the matching Security Overview glass design. It is a compact filterable
   room-grouped list (Ground then Upper, rooms in defined order) with clickable
   role filters and per-node signal, link rating, and battery values. Registered
-  Thread devices missing from the live topology are shown as offline rows.
+  Thread devices missing from the live topology are shown as offline rows. A
+  **Border Router** top-bar button opens the OTBR web UI from the URL exposed
+  by the topology sensor.
 - Legend entries on both `mesh` and `non-thread-devices` are clickable filters;
   use **Show all** to clear active filters.
 - The Alarm dashboard's `control` view is responsive for mobile and desktop:
@@ -112,6 +119,14 @@ reference layouts. `resources.yaml` lists the resource URLs the layouts expect.
   (Logbook) sidebar panels are hidden.
 - The HAVM System Monitoring view keeps the live metric tiles and adds the
   same `15m`/`30m`/`1h`/`1d`/`1w`/`1m` range controls to its history card.
+- The EcoFlow River 3 Plus view uses `custom:origami-ecoflow-card`: a
+  River 3 Plus illustration matching the front layout of the real unit with
+  clickable leader callouts (opening entity more-info) for battery, input,
+  AC/USB outputs, and temperatures, color-coded power-scaled flow animation,
+  a charging/freshness/low-battery status pill, and stale dimming that pauses
+  flows, plus one dual-axis `homekit-history-card` combining battery charge
+  (%) with input/output power (W) and explicit `%` / `W` axis tick units for
+  the USB-connected power station.
 - The Home `home-3d` tab uses `custom:homeslice-card` with `house: home`; the
   house geometry lives on the HA host, not in this repo.
 - `overview` links to the Security Alarm tab; room subviews link back to the
@@ -121,9 +136,10 @@ reference layouts. `resources.yaml` lists the resource URLs the layouts expect.
 
 See `cards/README.md` and `resources.yaml` for custom cards. External
 integrations referenced by the dashboards include Homeslice, Tasshack Dreame
-Vacuum, UI-X/theme resources, and Alarmo. The retained WebRTC resource entry is
-registered by the WebRTC Camera component even though no dashboard card
-references it directly.
+Vacuum, UI-X/theme resources, Alarmo, and the third-party EcoFlow River 3 Plus
+USB integration (`makerwolf/ecoflow-river3-plus-usb`, feeding the System
+`ecoflow` view). The retained WebRTC resource entry is registered by the
+WebRTC Camera component even though no dashboard card references it directly.
 
 ## Sanitization
 
