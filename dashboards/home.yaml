@@ -640,7 +640,7 @@ views:
         guest_washroom: /dashboard-home/room-guest-washroom
         garage: /dashboard-home/room-garage
         guest_bedroom_g: /dashboard-home/room-guest-bedroom-g
-        kitchen_u: /dashboard-home/room-kitchen
+        dining_room: /dashboard-home/room-kitchen-dining
         guest_washroom_l: /dashboard-home/room-guest-washroom-l
         master_washroom: /dashboard-home/room-master-washroom
         guest_bedroom_u: /dashboard-home/room-guest-bedroom-u
@@ -709,11 +709,11 @@ views:
           cards:
           - type: custom:homekit-room-card
             area: gaming_room
-        kitchen_u:
+        dining_room:
           mode: replace
           cards:
           - type: custom:homekit-room-card
-            area: kitchen_u
+            area: dining_room
         guest_bedroom_u:
           mode: replace
           cards:
@@ -793,11 +793,11 @@ views:
           cards:
           - type: custom:homekit-room-card
             area: gaming_room
-        kitchen_u:
+        dining_room:
           mode: replace
           cards:
           - type: custom:homekit-room-card
-            area: kitchen_u
+            area: dining_room
         guest_bedroom_u:
           mode: replace
           cards:
@@ -1328,31 +1328,35 @@ views:
         layout: climate-grid
         sort: true
         entities:
-        - entity: climate.entrance_hallway_mysa_bb_v2_thermostat
+        - entity: climate.entrance_mysa_bb_v3
           kind: climate
           name: Entrance
-          icon: mdi:fire
-        - entity: climate.guest_bedroom_g_mysa_bb_v1_thermostat
-          kind: climate
-          name: Guest Bedroom [G]
           icon: mdi:fire
         - entity: climate.office_mysa_v3_thermostat
           kind: climate
           name: Office
+          icon: mdi:fire
+        - entity: climate.hobby_room_mysa_bb_v3
+          kind: climate
+          name: Hobby Room
+          icon: mdi:fire
+        - entity: climate.guest_bedroom_g_mysa_bb_v1_thermostat
+          kind: climate
+          name: Ground Guest Bedroom
+          icon: mdi:fire
+        - entity: climate.ground_guest_washroom_mysa_bb_v2_thermostat
+          kind: climate
+          name: Ground Guest Washroom
+          icon: mdi:fire
+        - entity: climate.ground_living_room_mysa_bb_v2_thermostat
+          kind: climate
+          name: Ground Living Room
           icon: mdi:fire
       - title: MYSA · Upper
         icon: mdi:home-floor-2
         layout: climate-grid
         sort: true
         entities:
-        - entity: climate.gaming_room_gaming_room_mysa_bb_v3
-          kind: climate
-          name: Gaming Room
-          icon: mdi:fire
-        - entity: climate.guest_washroom_u_mysa_bb_v2_thermostat
-          kind: climate
-          name: Guest Washroom [U]
-          icon: mdi:fire
         - entity: climate.master_bedroom_master_bedroom_mysa_bb_v3
           kind: climate
           name: Master Bedroom
@@ -1360,6 +1364,14 @@ views:
         - entity: climate.master_washroom_mysa_bb_v3
           kind: climate
           name: Master Washroom
+          icon: mdi:fire
+        - entity: climate.upper_guest_washroom_mysa_bb_v3
+          kind: climate
+          name: Upper Guest Washroom
+          icon: mdi:fire
+        - entity: climate.gaming_room_gaming_room_mysa_bb_v3
+          kind: climate
+          name: Gaming Room
           icon: mdi:fire
       grid_options:
         columns: 12
@@ -1381,10 +1393,6 @@ views:
         layout: climate-grid
         sort: true
         entities:
-        - entity: climate.gaming_room_gaming_room_mwhma06c2as1_air_conditioner
-          kind: climate
-          name: Gaming Room
-          icon: mdi:snowflake
         - entity: climate.living_room_u_living_room_mwhma18c2as1_air_conditioner
           kind: climate
           name: Living Room [U]
@@ -1392,6 +1400,10 @@ views:
         - entity: climate.master_bedroom_master_bedroom_mwhma06c2as1_air_conditioner
           kind: climate
           name: Master Bedroom
+          icon: mdi:snowflake
+        - entity: climate.gaming_room_gaming_room_mwhma06c2as1_air_conditioner
+          kind: climate
+          name: Gaming Room
           icon: mdi:snowflake
       grid_options:
         columns: 12
@@ -1653,7 +1665,7 @@ views:
     column_span: 2
 - type: sections
   max_columns: 2
-  title: Guest Washroom
+  title: Guest Washroom [U]
   path: room-guest-washroom
   icon: mdi:toilet
   subview: true
@@ -1683,7 +1695,7 @@ views:
     column_span: 2
 - type: sections
   max_columns: 2
-  title: Guest Bedroom [G]
+  title: Ground Guest Bedroom
   path: room-guest-bedroom-g
   icon: mdi:bed
   subview: true
@@ -1713,16 +1725,16 @@ views:
     column_span: 2
 - type: sections
   max_columns: 2
-  title: Kitchen
-  path: room-kitchen
-  icon: mdi:silverware-fork-knife
+  title: Kitchen & Dining
+  path: room-kitchen-dining
+  icon: mdi:table-chair
   subview: true
   back_path: /dashboard-home/rooms
   sections:
   - type: grid
     cards:
     - type: custom:homekit-room-card
-      area: kitchen_u
+      area: dining_room
       grid_options:
         columns: 24
     column_span: 2

@@ -46,4 +46,4 @@ light:
   unique_id: living_dining_lights
   entities:
   - light.living_room_u_lights
-  - light.living_room_u_dining_room_lights
+  - light.dining_room_lights

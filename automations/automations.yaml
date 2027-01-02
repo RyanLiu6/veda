@@ -647,25 +647,25 @@
   - action: shell_command.sync_tapo_time
   mode: single
 - id: security_garage_door_auto_close
-  alias: Security — Garage Door Auto-Close (10m)
-  description: Closes the garage door if left open for 10+ minutes with no garage
-    motion for 5+ minutes. Checks the obstruction beam first, verifies closure, and
+  alias: Security — Garage Door Auto-Close (2m)
+  description: Closes the garage door if left open for 2+ minutes with no garage
+    motion for 1+ minute. Checks the obstruction beam first, verifies closure, and
     sends alerts if obstructed or if closing fails.
   triggers:
-  - id: open_10m
+  - id: open_2m
     trigger: state
     entity_id:
     - cover.garage_garage_door_opener_garage_door
     to: open
     for:
-      minutes: 10
-  - id: motion_clear_5m
+      minutes: 2
+  - id: motion_clear_1m
     trigger: state
     entity_id:
     - binary_sensor.garage_garage_door_opener_motion
     to: 'off'
     for:
-      minutes: 5
+      minutes: 1
   - id: obstruction_cleared
     trigger: state
     entity_id:
@@ -678,12 +678,12 @@
     entity_id: cover.garage_garage_door_opener_garage_door
     state: open
     for:
-      minutes: 10
+      minutes: 2
   - condition: state
     entity_id: binary_sensor.garage_garage_door_opener_motion
     state: 'off'
     for:
-      minutes: 5
+      minutes: 1
   actions:
   - if:
     - condition: state
@@ -698,7 +698,7 @@
       continue_on_error: true
       data:
         title: ⚠️ Garage Door Obstructed
-        message: Garage door has been open for 10+ minutes, but an obstruction is
+        message: Garage door has been open for 2+ minutes, but an obstruction is
           blocking it from auto-closing (trigger {{ trigger.id }}). Will retry once
           cleared.
         data:
@@ -709,7 +709,7 @@
       continue_on_error: true
       data:
         title: ⚠️ Garage Door Obstructed
-        message: Garage door has been open for 10+ minutes, but an obstruction is
+        message: Garage door has been open for 2+ minutes, but an obstruction is
           blocking it from auto-closing (trigger {{ trigger.id }}). Will retry once
           cleared.
         data:
@@ -721,7 +721,7 @@
       continue_on_error: true
       data:
         title: ⚠️ Garage Door Obstructed
-        message: Garage door has been open for 10+ minutes, but an obstruction is
+        message: Garage door has been open for 2+ minutes, but an obstruction is
           blocking it from auto-closing (trigger {{ trigger.id }}). Will retry once
           cleared.
         data:
@@ -733,12 +733,12 @@
     - action: logbook.log
       data:
         name: Garage Auto-Close
-        message: 'Auto-closing garage door after 10+ minutes open with no motion (trigger: {{ trigger.id }}).'
+        message: 'Auto-closing garage door after 2+ minutes open with no motion (trigger: {{ trigger.id }}).'
     - action: notify.mobile_app_phone_1
       continue_on_error: true
       data:
         title: Garage door closing
-        message: Garage door has been open for 10+ minutes with no motion; closing
+        message: Garage door has been open for 2+ minutes with no motion; closing
           now (trigger {{ trigger.id }}).
         data:
           url: /dashboard-home/room-garage
@@ -748,7 +748,7 @@
       continue_on_error: true
       data:
         title: Garage door closing
-        message: Garage door has been open for 10+ minutes with no motion; closing
+        message: Garage door has been open for 2+ minutes with no motion; closing
           now (trigger {{ trigger.id }}).
         data:
           ttl: 0
@@ -759,7 +759,7 @@
       continue_on_error: true
       data:
         title: Garage door closing
-        message: Garage door has been open for 10+ minutes with no motion; closing
+        message: Garage door has been open for 2+ minutes with no motion; closing
           now (trigger {{ trigger.id }}).
         data:
           ttl: 0
@@ -784,7 +784,7 @@
         continue_on_error: true
         data:
           title: 🚨 Garage Door Failed to Close
-          message: 'Auto-close ran after 10+ minutes open (trigger: {{ trigger.id }}), but the garage door is still {{ states("cover.garage_garage_door_opener_garage_door") }}. Please check.'
+          message: 'Auto-close ran after 2+ minutes open (trigger: {{ trigger.id }}), but the garage door is still {{ states("cover.garage_garage_door_opener_garage_door") }}. Please check.'
           data:
             url: /dashboard-home/room-garage
             push:
@@ -797,7 +797,7 @@
         continue_on_error: true
         data:
           title: 🚨 Garage Door Failed to Close
-          message: 'Auto-close ran after 10+ minutes open (trigger: {{ trigger.id }}), but the garage door is still {{ states("cover.garage_garage_door_opener_garage_door") }}. Please check.'
+          message: 'Auto-close ran after 2+ minutes open (trigger: {{ trigger.id }}), but the garage door is still {{ states("cover.garage_garage_door_opener_garage_door") }}. Please check.'
           data:
             ttl: 0
             priority: high
@@ -807,7 +807,7 @@
         continue_on_error: true
         data:
           title: 🚨 Garage Door Failed to Close
-          message: 'Auto-close ran after 10+ minutes open (trigger: {{ trigger.id }}), but the garage door is still {{ states("cover.garage_garage_door_opener_garage_door") }}. Please check.'
+          message: 'Auto-close ran after 2+ minutes open (trigger: {{ trigger.id }}), but the garage door is still {{ states("cover.garage_garage_door_opener_garage_door") }}. Please check.'
           data:
             ttl: 0
             priority: high
@@ -861,13 +861,13 @@
 - id: security_garage_door_auto_open_tesla
   alias: Security — Garage Door Auto-Open (Tesla Arrival)
   description: >-
-    Arms tesla_away after the car has been >300m from home for 1m. Opens only
-    after the Tesla crosses the configured approach gate line in either
-    direction while within 20m of that pin, so both left- and right-turn
-    approaches wait until past the line. Verifies the cover, retries a lost open
-    command once, and only sends a critical alert if the door is not open or
-    opening. tesla_away turns off when the gate is crossed (or after 2m within
-    50m of home), so departure auto-close cannot fire on arrival.
+    Arms tesla_away after the car has been >300m from home for 1m. Opens once
+    the Tesla crosses the configured approach gate line in either
+    direction while within 20m of that pin, or when the approach-distance
+    fallback drops below 20m. Verifies the cover, retries a lost open command
+    once, and only sends a critical alert if the door is not open or opening.
+    tesla_away turns off when the gate is crossed (or after 2m within 50m of
+    home), so departure auto-close cannot fire on arrival.
   triggers:
   - alias: Arm tesla_away after driving >300m from home for 1m
     id: tesla_left
@@ -889,6 +889,12 @@
     entity_id:
     - sensor.tesla_latitude
     above: 0.0
+  - alias: Approach proximity fallback — within 20m of the approach pin
+    id: approach_proximity
+    trigger: numeric_state
+    entity_id:
+    - sensor.tesla_distance_from_garage_approach
+    below: 20
   - alias: Cleanup reset — back within 50m of home for 2m
     id: tesla_home_reset
     trigger: numeric_state
@@ -913,6 +919,8 @@
           id: tesla_crossing_line_south
         - condition: trigger
           id: tesla_crossing_line_north
+        - condition: trigger
+          id: approach_proximity
       - condition: state
         entity_id: input_boolean.tesla_away
         state: 'on'

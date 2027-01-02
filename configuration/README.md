@@ -17,8 +17,10 @@ are synced automatically; snippets and examples are maintained manually.
 
 ## Template and helper notes
 
-- Home/approach coordinates are sanitized to `zone.home`; replace the approach
-  template with a pin if you need a more precise driveway point.
+- Home/approach coordinates are sanitized to `zone.home` in this repo; live HA
+  keeps the actual driveway/approach pin. Restore the pin after importing
+  `templates.yaml`, and do not copy the sanitized template back over HA.
+  `tools/sync-from-ha.py` sanitizes the live pin to `zone.home` on sync.
 - Water leak support uses all `binary_sensor` entities with
   `attributes.device_class == "moisture"`, not hard-coded entity IDs.
 - Vacation schedule role lights resolve through `group.vacation_*` with
@@ -34,11 +36,11 @@ are synced automatically; snippets and examples are maintained manually.
    would otherwise repeat as `Garage Door Opener Garage Light`).
 - Light wrappers are UI **Switch as X** helpers
   (`light.office_lights`, `light.gaming_room_lights`,
-  `light.upper_living_room_buffet_lights`,
-  `light.upper_living_room_island_lights`) over the existing switches. The
+  `light.dining_room_buffet_lights`,
+  `light.dining_room_island_lights`) over the existing switches. The
   original switches remain for plug/energy reporting and are hidden from
   light discovery. Keyframe Lights has one schedule group for
-  `light.upper_living_room_buffet_lights`: on 07:00–sunrise (morning on
+  `light.dining_room_buffet_lights`: on 07:00–sunrise (morning on
   clamped to 07:01 minimum) and sunset–00:00. The combined Living & Dining
   group is hidden from Keyframe Lights to avoid duplicates. The local Keyframe
   Lights patch at `patches/keyframe-lights-hidden-entities.patch` keeps

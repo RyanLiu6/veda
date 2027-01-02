@@ -1,6 +1,7 @@
 /* Thread Mesh Lovelace card
  * OpenThread topology as a filterable room-grouped list. Shows role, signal
  * (best LQI), average link rating, and current battery for each Thread node.
+ * Links to the OpenThread Border Router web UI when the sensor exposes it.
  */
 import {
   displayDeviceName,
@@ -19,7 +20,7 @@ const ROOM_ORDER = [
   "living_room_g",
   // Upper
   "living_room",
-  "kitchen_u",
+  "dining_room",
   "bedroom",
   "master_washroom",
   "guest_washroom",
@@ -165,6 +166,7 @@ class ThreadMeshCard extends HTMLElement {
         nodes: [],
         edges: [],
         network: null,
+        board: null,
         leader: null,
         error: null,
         scanState: "missing",
@@ -219,6 +221,13 @@ class ThreadMeshCard extends HTMLElement {
     }
 
     const network = attrs.network && typeof attrs.network === "object" ? attrs.network : null;
+    const rawBoard = attrs.board && typeof attrs.board === "object" ? attrs.board : null;
+    const board = rawBoard
+      ? {
+          name: typeof rawBoard.name === "string" ? rawBoard.name : null,
+          url: typeof rawBoard.url === "string" ? rawBoard.url : null,
+        }
+      : null;
     const networkName = network?.name || "";
     const channel = network?.channel ?? "";
     const rawNodes = Array.isArray(attrs.nodes) ? attrs.nodes : [];
@@ -331,6 +340,7 @@ class ThreadMeshCard extends HTMLElement {
       nodes,
       edges,
       network: network ? { ...network, name: networkName, channel } : null,
+      board,
       leader: attrs.leader != null ? String(attrs.leader) : null,
       error: attrs.error || null,
       scanState: stateObj ? String(stateObj.state) : "missing",
@@ -363,6 +373,9 @@ class ThreadMeshCard extends HTMLElement {
       edges: model.edges.length,
       network: model.network?.name || "",
       channel: model.network?.channel ?? "",
+      board: model.board ? [model.board.name, model.board.url] : null,
+      partial: !!model.network?.partial,
+      scanPartial: !!model.network?.scan_partial,
       leader: model.leader,
       error: model.error,
       scanState: model.scanState,
@@ -461,6 +474,15 @@ class ThreadMeshCard extends HTMLElement {
     const grouped = this._grouped(model.nodes);
     const title = this._config.title || "Thread Mesh";
     const icon = this._config.icon || "mdi:lan";
+    const scanning = this._scanning || model.scanState === "running";
+    const boardUrl =
+      model.board?.url && /^https?:\/\//i.test(model.board.url)
+        ? model.board.url.replace(/\/+$/, "")
+        : null;
+    const boardHref = boardUrl ? `${boardUrl}/index.html` : null;
+    const boardTitle = model.board?.name
+      ? `Open border router UI (${model.board.name})`
+      : "Open border router UI";
 
     let content = "";
     if (!model.nodes.length) {
@@ -468,7 +490,9 @@ class ThreadMeshCard extends HTMLElement {
         ? `Thread mesh sensor error: ${esc(model.error)}`
         : model.scanState === "running"
           ? "Scanning the live OpenThread mesh…"
-          : "No topology data yet. Press “Scan mesh” to read the Thread mesh.";
+          : model.network?.partial
+            ? "Partial scan — the border router could not query every node. Press “Scan mesh” to retry."
+            : "No topology data yet. Press “Scan mesh” to read the Thread mesh.";
       content = `<div class="empty">${message}</div>`;
     } else {
       content = grouped
@@ -625,21 +649,42 @@ class ThreadMeshCard extends HTMLElement {
           visibility: hidden;
           pointer-events: none;
         }
-        .scan {
+        .actions {
+          display: flex;
+          align-items: center;
+          gap: 6px;
           margin-left: auto;
+        }
+        .scan, .otbr {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
           min-height: 26px;
           padding: 4px 9px;
           border: 0;
           border-radius: 999px;
-          background: color-mix(in srgb, var(--tm-fg) 7%, transparent);
           color: var(--tm-fg);
           font: inherit;
           font-size: 11px;
           font-weight: 550;
+          line-height: 1.2;
+          text-decoration: none;
+          white-space: nowrap;
+        }
+        .scan {
+          background: color-mix(in srgb, var(--tm-fg) 7%, transparent);
           cursor: pointer;
         }
         .scan:hover { background: color-mix(in srgb, var(--tm-fg) 13%, transparent); }
         .scan:disabled { opacity: 0.55; cursor: wait; }
+        .otbr {
+          color: var(--tm-primary);
+          background: color-mix(in srgb, var(--tm-primary) 12%, transparent);
+          box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tm-primary) 30%, transparent);
+        }
+        .otbr:hover { background: color-mix(in srgb, var(--tm-primary) 19%, transparent); }
+        .otbr ha-icon { --mdc-icon-size: 14px; }
+        .otbr:focus-visible { outline: 2px solid var(--tm-primary); outline-offset: 2px; }
         .content { padding: 12px 16px 16px; }
         .floor + .floor { margin-top: 12px; }
         .floor-head {
@@ -843,7 +888,10 @@ class ThreadMeshCard extends HTMLElement {
             </div>
           </div>
           <div class="stats"></div>
-          <button type="button" class="scan"${this._scanning ? " disabled" : ""}>${this._scanning ? "Scanning…" : "Scan mesh"}</button>
+          <div class="actions">
+            ${boardHref ? `<a class="otbr" href="${esc(boardHref)}" target="_blank" rel="noopener noreferrer" title="${esc(boardTitle)}" aria-label="${esc(boardTitle)}"><ha-icon icon="mdi:router-wireless"></ha-icon><span>Border Router</span></a>` : ""}
+            <button type="button" class="scan"${scanning ? " disabled" : ""}>${scanning ? "Scanning…" : "Scan mesh"}</button>
+          </div>
           <div class="legend"></div>
         </div>
         <div class="content">
@@ -933,6 +981,7 @@ class ThreadMeshCard extends HTMLElement {
     const channel = model.network?.channel ?? "";
     const age = model.ageS != null && Number.isFinite(Number(model.ageS)) ? `scan ${model.ageS}s ago` : "";
     const scanning = this._scanning || model.scanState === "running";
+    const partial = !scanning && (!!model.network?.partial || !!model.network?.scan_partial);
     const subParts = [
       networkName ? `Network ${networkName}` : "Thread network",
       channel !== "" ? `Channel ${channel}` : "",
@@ -947,11 +996,16 @@ class ThreadMeshCard extends HTMLElement {
     const sleepy = roleCounts.sleepy;
     const end = roleCounts.end;
     const offline = roleCounts.offline;
+    const partialLive = partial && !model.network?.scan_partial && offline === 0;
+    const partialNotice = partial && (partialLive || !!model.network?.scan_partial);
     const filtered = this._filters.role.size > 0;
     const chip = (tone, dot, label) =>
       `<span class="chip ${tone}">${dot ? `<span class="dot"></span>` : ""}${label}</span>`;
     const chips = [
-      chip(online === allTotal ? "good" : "bad", true, `<strong>${online}/${allTotal}</strong> online`),
+      partialLive
+        ? chip("warn", true, `<strong>${online}</strong> live node${online === 1 ? "" : "s"}`)
+        : chip(online === allTotal ? "good" : "bad", true, `<strong>${online}/${allTotal}</strong> online`),
+      partialNotice ? chip("warn", true, model.network?.scan_partial ? "Partial scan ignored" : "Partial scan") : "",
       leaderNode ? chip("good", true, `<strong>1</strong> leader`) : "",
       chip("primary", true, `<strong>${routers}</strong> router${routers === 1 ? "" : "s"}`),
       borderRouters ? chip("primary", true, `<strong>${borderRouters}</strong> border router${borderRouters === 1 ? "" : "s"}`) : "",

@@ -82,6 +82,9 @@ CARDS = {
     "www/community/origami-vacuum/origami-vacuum-card.js": (
         "cards/origami-vacuum/origami-vacuum-card.js"
     ),
+    "www/community/origami-ecoflow/origami-ecoflow-card.js": (
+        "cards/origami-ecoflow/origami-ecoflow-card.js"
+    ),
 }
 
 RAW_FILES = {
@@ -355,16 +358,29 @@ def _scrub_dashboard_entities(
     return node
 
 
+def _replace_in_data(value: Any, replacements: dict[str, str]) -> Any:
+    if isinstance(value, str):
+        return apply_replacements(value, replacements)
+    if isinstance(value, list):
+        return [_replace_in_data(item, replacements) for item in value]
+    if isinstance(value, dict):
+        return {key: _replace_in_data(item, replacements) for key, item in value.items()}
+    return value
+
+
 def sanitize_dashboard(
     name: str,
     config: dict[str, Any],
     sensitive: set[str],
+    replacements: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Keep dashboard views but remove personal presence entities/trackers."""
     result: dict[str, Any] = copy.deepcopy(config)
     scrubbed = _scrub_dashboard_entities(result, sensitive)
     if not isinstance(scrubbed, dict):
         raise ValueError(f"{name}: dashboard config is not a mapping")
+    if replacements:
+        scrubbed = _replace_in_data(scrubbed, replacements)
     return scrubbed
 
 
@@ -415,14 +431,18 @@ def collect_outputs(
         config = payload.get("data", {}).get("config")
         if not isinstance(config, dict):
             raise ValueError(f"{remote_dashboard}: missing data.config")
-        sanitized = sanitize_dashboard(remote_dashboard, config, sensitive)
+        sanitized = sanitize_dashboard(remote_dashboard, config, sensitive, replacements)
         outputs[repo_path] = yaml.safe_dump(sanitized, **YAML_DUMP_KWARGS)
 
     resources_raw = run_ssh(ha_host, f"{HA_ROOT}/.storage/lovelace_resources")
-    outputs["dashboards/resources.yaml"] = sanitize_resources(resources_raw)
+    outputs["dashboards/resources.yaml"] = apply_replacements(
+        sanitize_resources(resources_raw), replacements
+    )
 
     for remote_path, repo_path in CARDS.items():
-        outputs[repo_path] = run_ssh(ha_host, f"{HA_ROOT}/{remote_path}")
+        outputs[repo_path] = apply_replacements(
+            run_ssh(ha_host, f"{HA_ROOT}/{remote_path}"), replacements
+        )
 
     for remote_path, repo_path in RAW_FILES.items():
         raw = run_ssh(ha_host, f"{HA_ROOT}/{remote_path}")
@@ -433,10 +453,12 @@ def collect_outputs(
         elif remote_path == "scripts/sync_tapo_time.py":
             outputs[repo_path] = sanitize_camera_script(raw, replacements, sensitive)
         else:
-            outputs[repo_path] = raw
+            outputs[repo_path] = apply_replacements(raw, replacements)
 
     configuration_raw = run_ssh(ha_host, f"{HA_ROOT}/configuration.yaml")
-    outputs["configuration/helpers.yaml"] = sanitize_helpers(configuration_raw)
+    outputs["configuration/helpers.yaml"] = apply_replacements(
+        sanitize_helpers(configuration_raw), replacements
+    )
 
     return outputs, sorted(sensitive)
 

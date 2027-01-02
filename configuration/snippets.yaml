@@ -28,6 +28,22 @@ command_line:
       json_attributes:
         - sensors
       scan_interval: 30
+  - sensor:
+      name: Thread Mesh Topology
+      unique_id: thread_mesh_topology
+      command: "python3 /config/scripts/thread_mesh.py"
+      value_template: "{{ value_json.state }}"
+      json_attributes:
+        - age_s
+        - progress
+        - network
+        - leader
+        - nodes
+        - edges
+        - board
+        - error
+        - updated
+      scan_interval: 30
 
 homekit:
   - name: Fregata Presence

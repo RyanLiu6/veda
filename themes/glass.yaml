@@ -4,9 +4,11 @@
 # dashboards/resources.yaml.
 #
 # Custom cards read `glass-base` as an opaque base colour and add their own
-# translucency/blur; native and Glass Cards surfaces use the rgba
-# `ha-card-background` / `card-background-color` values. `glass-sheen` and
-# `glass-rim` tune card highlights so night mode stays soft on the eyes.
+# translucency/blur; cards use the rgba `ha-card-background` value. Base
+# surfaces, dialogs, and menus use the opaque `card-background-color` /
+# `ha-dialog-surface-background` values so pop-ups stay readable.
+# `glass-sheen` and `glass-rim` tune card highlights so night mode stays soft
+# on the eyes.
 
 Glass Day:
   glass-base: '#f6f7f5'
@@ -20,8 +22,9 @@ Glass Day:
   divider-color: 'rgba(28, 28, 30, 0.14)'
   primary-background-color: '#e7efed'
   secondary-background-color: '#edf3f1'
-  card-background-color: 'rgba(255, 255, 255, 0.44)'
+  card-background-color: '#f6f7f5'
   ha-card-background: 'rgba(255, 255, 255, 0.44)'
+  ha-dialog-surface-background: '#f6f7f5'
   ha-card-border-color: 'rgba(255, 255, 255, 0.58)'
   ha-card-border-width: '1px'
   ha-card-border-radius: '22px'
@@ -80,8 +83,9 @@ Glass Night:
   divider-color: 'rgba(212, 214, 222, 0.12)'
   primary-background-color: '#07090d'
   secondary-background-color: '#0b0d12'
-  card-background-color: 'rgba(15, 17, 23, 0.74)'
+  card-background-color: '#0f1117'
   ha-card-background: 'rgba(15, 17, 23, 0.74)'
+  ha-dialog-surface-background: '#0f1117'
   ha-card-border-color: 'rgba(255, 255, 255, 0.07)'
   ha-card-border-width: '1px'
   ha-card-border-radius: '22px'
